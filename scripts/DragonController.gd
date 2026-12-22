@@ -13,6 +13,7 @@ var speed := 76.0
 var min_speed := 36.0
 var cruise_speed := 78.0
 var max_speed := 158.0
+var speed_ratio := 0.35
 var yaw := 0.0
 var pitch := 0.0
 var roll := 0.0
@@ -38,9 +39,8 @@ var _fire_mat: ShaderMaterial
 var _dragon_mat: ShaderMaterial
 var _sonic_ring: MeshInstance3D
 var _sonic_t := 1.0
-var _embers: Array = []
 
-# Touch & Mobile inputs (driven by GameHUD)
+# Touch & Mobile inputs
 var touch_mode := false
 var touch_steer := Vector2.ZERO
 var touch_fire := false
@@ -53,7 +53,7 @@ func _ready() -> void:
 	camera.name = "DragonCamera"
 	camera.fov = 74.0
 	camera.near = 0.25
-	camera.far = 4800.0
+	camera.far = 5200.0
 	add_child(camera)
 
 	_build_first_person_dragon()
@@ -62,31 +62,37 @@ func _build_first_person_dragon() -> void:
 	_dragon_mat = ShaderMaterial.new()
 	_dragon_mat.shader = load("res://assets/shaders/dragon_scale.gdshader")
 
-	var dark_scale := Color(0.24, 0.20, 0.18, 1.0)
-	var horn_col := Color(0.42, 0.36, 0.28, 1.0)
-	var wing_mem := Color(0.32, 0.18, 0.14, 1.0)
+	var dark_scale := Color(0.20, 0.17, 0.15, 1.0)
+	var ridge_scale := Color(0.30, 0.23, 0.17, 1.0)
+	var horn_col := Color(0.46, 0.39, 0.30, 1.0)
+	var wing_mem := Color(0.30, 0.16, 0.12, 1.0)
+	var nostril_glow := Color(1.0, 0.56, 0.16, 0.15)
 
-	# Left & Right Sweeping Photorealistic Dragon Wings framing the outer viewport edges
-	for side in [-1.0, 1.0]:
+	# Articulated Sweeping Dragon Wings framing the left & right viewport edges
+	for side_val in [-1.0, 1.0]:
+		var side: float = float(side_val)
 		var pivot := Node3D.new()
-		pivot.position = Vector3(side * 1.48, -0.58, -0.85)
+		pivot.position = Vector3(side * 1.44, -0.56, -0.82)
 		var mb := WorldBuilder.MeshBuilder.new()
 		var shoulder := Vector3(0.0, 0.0, 0.0)
-		var elbow := Vector3(side * 0.95, 0.36, -0.58)
-		var wrist := Vector3(side * 1.85, 0.48, -1.05)
-		var tip := Vector3(side * 3.10, 0.18, -1.55)
-		mb.add_beam(shoulder, elbow, 0.075, dark_scale)
-		mb.add_beam(elbow, wrist, 0.06, dark_scale)
-		mb.add_beam(wrist, tip, 0.042, dark_scale)
-		mb.add_cone(wrist + Vector3(0.0, 0.04, -0.10), 0.038, 0.22, 5, horn_col)
-		var f1 := Vector3(side * 2.55, -0.22, -0.82)
-		var f2 := Vector3(side * 1.82, -0.34, -0.32)
-		var f3 := Vector3(side * 1.05, -0.36, 0.15)
-		mb.add_beam(wrist, f1, 0.03, dark_scale)
-		mb.add_beam(wrist, f2, 0.028, dark_scale)
-		mb.add_beam(elbow, f3, 0.026, dark_scale)
-		mb.add_quad(shoulder, elbow, f3, shoulder + Vector3(0.0, -0.3, 0.3), wing_mem)
-		mb.add_quad(elbow, wrist, f2, f3, wing_mem)
+		var elbow := Vector3(side * 0.88, 0.32, -0.52)
+		var wrist := Vector3(side * 1.78, 0.48, -1.04)
+		var tip := Vector3(side * 3.18, 0.24, -1.62)
+		mb.add_beam(shoulder, elbow, 0.072, dark_scale)
+		mb.add_beam(elbow, wrist, 0.056, dark_scale)
+		mb.add_beam(wrist, tip, 0.036, ridge_scale)
+		mb.add_beam(wrist, wrist + Vector3(side * 0.06, 0.18, -0.22), 0.028, horn_col)
+		var f1 := Vector3(side * 2.62, -0.18, -0.92)
+		var f2 := Vector3(side * 2.02, -0.32, -0.44)
+		var f3 := Vector3(side * 1.32, -0.36, -0.02)
+		var f4 := Vector3(side * 0.62, -0.38,  0.26)
+		mb.add_beam(wrist, f1, 0.026, dark_scale)
+		mb.add_beam(wrist, f2, 0.024, dark_scale)
+		mb.add_beam(wrist, f3, 0.022, dark_scale)
+		mb.add_beam(elbow, f4, 0.022, dark_scale)
+		mb.add_quad(shoulder, elbow, f4, shoulder + Vector3(0.0, -0.28, 0.32), wing_mem)
+		mb.add_quad(elbow, wrist, f3, f4, wing_mem)
+		mb.add_quad(wrist, f1, f2, f3, wing_mem)
 		mb.add_quad(wrist, tip, f1, f2, wing_mem)
 
 		var mi := MeshInstance3D.new()
@@ -99,18 +105,28 @@ func _build_first_person_dragon() -> void:
 		else:
 			_wing_right = pivot
 
-	# Sleek Tapered Dragon Snout, Brow Ridges & Swept Horns low at bottom edge
+	# Detailed Sculpted First-Person Dragon Snout, Brow Arches, Glowing Nostrils & Curved Twin Horns
 	_snout_node = Node3D.new()
-	_snout_node.position = Vector3(0.0, -0.94, -1.25)
+	_snout_node.position = Vector3(0.0, -0.92, -1.24)
 	var smb := WorldBuilder.MeshBuilder.new()
-	smb.add_box(Vector3(0.0, 0.0, -0.25), Vector3(0.24, 0.11, 0.65), dark_scale)
-	smb.add_beam(Vector3(-0.10, 0.02, -0.15), Vector3(-0.04, -0.02, -0.82), 0.055, dark_scale)
-	smb.add_beam(Vector3( 0.10, 0.02, -0.15), Vector3( 0.04, -0.02, -0.82), 0.055, dark_scale)
-	# Swept-back curved horns
-	smb.add_beam(Vector3(-0.18, 0.09, 0.10), Vector3(-0.46, 0.28, 0.36), 0.04, horn_col)
-	smb.add_beam(Vector3( 0.18, 0.09, 0.10), Vector3( 0.46, 0.28, 0.36), 0.04, horn_col)
-	for nz in [-0.12, -0.34, -0.56]:
-		smb.add_cone(Vector3(0.0, 0.06, nz), 0.026, 0.09, 4, horn_col)
+	smb.add_box(Vector3(0.0, 0.02, -0.12), Vector3(0.32, 0.13, 0.38), dark_scale)
+	smb.add_box(Vector3(0.0, 0.00, -0.46), Vector3(0.22, 0.10, 0.42), dark_scale)
+	smb.add_pyramid(Vector3(0.0, 0.04, -0.78), 0.18, 0.32, 0.09, ridge_scale)
+	for side_val in [-1.0, 1.0]:
+		var s: float = float(side_val)
+		smb.add_beam(Vector3(s * 0.14, 0.05, 0.02), Vector3(s * 0.10, 0.03, -0.68), 0.042, ridge_scale)
+		smb.add_beam(Vector3(s * 0.16, 0.09, 0.08), Vector3(s * 0.22, 0.13, -0.12), 0.036, dark_scale)
+		smb.add_sphere(Vector3(s * 0.068, 0.03, -0.72), 0.026, 4, 5, nostril_glow)
+		var h0 := Vector3(s * 0.16, 0.10, 0.06)
+		var h1 := Vector3(s * 0.32, 0.22, 0.24)
+		var h2 := Vector3(s * 0.46, 0.34, 0.44)
+		var h3 := Vector3(s * 0.56, 0.40, 0.62)
+		smb.add_beam(h0, h1, 0.042, horn_col)
+		smb.add_beam(h1, h2, 0.030, horn_col)
+		smb.add_beam(h2, h3, 0.018, horn_col)
+	for nz in [0.02, -0.18, -0.38, -0.56]:
+		smb.add_cone(Vector3(0.0, 0.065, nz), 0.024, 0.095, 4, horn_col)
+
 	var smi := MeshInstance3D.new()
 	smi.mesh = smb.commit()
 	smi.material_override = _dragon_mat
@@ -120,8 +136,8 @@ func _build_first_person_dragon() -> void:
 	# Volumetric-style Unshaded Fire Breath Plume Cone
 	var cyl := CylinderMesh.new()
 	cyl.top_radius = 0.38
-	cyl.bottom_radius = 4.6
-	cyl.height = 58.0
+	cyl.bottom_radius = 4.8
+	cyl.height = 60.0
 	cyl.radial_segments = 14
 	cyl.rings = 10
 	cyl.cap_top = false
@@ -134,7 +150,7 @@ func _build_first_person_dragon() -> void:
 	_fire_cone = MeshInstance3D.new()
 	_fire_cone.mesh = cyl
 	_fire_cone.material_override = _fire_mat
-	_fire_cone.position = Vector3(0.0, -0.72, -30.5)
+	_fire_cone.position = Vector3(0.0, -0.72, -31.5)
 	_fire_cone.rotation_degrees = Vector3(90.0, 0.0, 0.0)
 	_fire_cone.visible = false
 	camera.add_child(_fire_cone)
@@ -229,7 +245,6 @@ func _process(delta: float) -> void:
 
 	_roar_cooldown = maxf(_roar_cooldown - delta, 0.0)
 
-	# Steering inputs (Desktop Mouse + Keyboard + Arrow fallback + Mobile Touch Thumbstick)
 	var steer_x := 0.0
 	var steer_y := 0.0
 	if Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT):
@@ -241,18 +256,15 @@ func _process(delta: float) -> void:
 	if Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN):
 		steer_y -= 1.0
 
-	# Combine touch virtual thumbstick
 	steer_x = clampf(steer_x + touch_steer.x, -1.0, 1.0)
 	steer_y = clampf(steer_y - touch_steer.y, -1.0, 1.0)
 
-	# Apply mouse look when pointer-locked
 	if _mouse_delta.length_squared() > 0.0:
 		yaw -= _mouse_delta.x * 0.0026
 		pitch = clampf(pitch - _mouse_delta.y * 0.0022, -1.15, 1.15)
 		roll = lerpf(roll, clampf(-_mouse_delta.x * 0.015, -0.68, 0.68), clampf(delta * 8.0, 0.0, 1.0))
 		_mouse_delta = Vector2.ZERO
 
-	# Keyboard / Touch smooth turning & banking
 	yaw -= steer_x * 1.45 * delta
 	pitch = clampf(pitch + steer_y * 1.15 * delta, -1.15, 1.15)
 	var target_roll := -steer_x * 0.58
@@ -262,40 +274,32 @@ func _process(delta: float) -> void:
 		target_roll = -0.65
 	roll = lerpf(roll, target_roll, clampf(delta * 5.0, 0.0, 1.0))
 
-	# Speed & Dive/Boost physics
 	var boosting := Input.is_key_pressed(KEY_SHIFT) or touch_boost
 	var target_spd := max_speed if boosting else cruise_speed
-	# Diving accelerates, climbing gently slows
 	target_spd += -sin(pitch) * 38.0
 	target_spd = clampf(target_spd, min_speed, max_speed + 20.0)
 	speed = lerpf(speed, target_spd, clampf(delta * (3.2 if boosting else 1.8), 0.0, 1.0))
 
-	# Gentle gravity decay on wingbeat lift
 	vertical_vel = lerpf(vertical_vel, 0.0, clampf(delta * 2.4, 0.0, 1.0))
-
 	_apply_transform()
 
-	# Move dragon forward along facing direction + vertical lift
 	var fwd := -global_transform.basis.z
 	global_position += (fwd * speed + Vector3.UP * vertical_vel) * delta
 
-	# Keep above water/ground and within playable airspace
-	if global_position.y < 14.0:
-		global_position.y = 14.0
+	if global_position.y < 10.0:
+		global_position.y = 10.0
 		if pitch < 0.0:
 			pitch = lerpf(pitch, 0.08, delta * 8.0)
-	elif global_position.y > 680.0:
-		global_position.y = 680.0
-	global_position.x = clampf(global_position.x, -1600.0, 1600.0)
-	global_position.z = clampf(global_position.z, -1600.0, 1600.0)
+	elif global_position.y > 720.0:
+		global_position.y = 720.0
+	global_position.x = clampf(global_position.x, -1700.0, 1700.0)
+	global_position.z = clampf(global_position.z, -1700.0, 1700.0)
 
-	# Dynamic FOV kick during dives & boosts
-	var speed_ratio := clampf((speed - min_speed) / (max_speed - min_speed), 0.0, 1.2)
+	speed_ratio = clampf((speed - min_speed) / (max_speed - min_speed), 0.0, 1.2)
 	camera.fov = lerpf(camera.fov, lerpf(72.0, 92.0, clampf(speed_ratio, 0.0, 1.0)), clampf(delta * 5.0, 0.0, 1.0))
 	if audio:
 		audio.update_wind(speed_ratio)
 
-	# Fire Breath (Left Click when locked, F key, or Mobile Touch FIRE button)
 	var mouse_fire := (not touch_mode) and Input.get_mouse_mode() == Input.MOUSE_MODE_CAPTURED and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
 	var want_fire := demo_fire or mouse_fire or Input.is_key_pressed(KEY_F) or touch_fire
 	if want_fire and fire_stamina > 0.02:
@@ -312,20 +316,18 @@ func _process(delta: float) -> void:
 	if audio:
 		audio.set_fire_active(is_breathing_fire)
 
-	# Animate First-Person Dragon Wings & Snout
 	_flap_boost = maxf(_flap_boost - delta * 1.9, 0.0)
 	_flap_phase += delta * (9.0 if _flap_boost > 0.05 else 1.8)
 	var flap_ang := sin(_flap_phase) * (0.48 * _flap_boost + 0.05)
-	var tuck := 0.32 if boosting else 0.0
+	var tuck := 0.34 if boosting else 0.0
 	if _wing_left and _wing_right:
 		_wing_left.rotation = Vector3(-0.08 - tuck * 0.4, 0.14 + tuck, -flap_ang + roll * 0.22)
 		_wing_right.rotation = Vector3(-0.08 - tuck * 0.4, -0.14 - tuck, flap_ang + roll * 0.22)
 	if _snout_node:
 		var fire_dip := -0.06 * _fire_intensity
 		var roar_lift := 0.12 if _shake_time > 0.1 else 0.0
-		_snout_node.position.y = -0.94 + sin(_flap_phase * 0.5) * 0.02 + fire_dip + roar_lift
+		_snout_node.position.y = -0.92 + sin(_flap_phase * 0.5) * 0.018 + fire_dip + roar_lift
 
-	# Sonic Roar Ring Animation
 	if _sonic_t < 1.0:
 		_sonic_t += delta * 2.2
 		_sonic_ring.position = Vector3(0.0, -0.4, -4.0 - _sonic_t * 48.0)
@@ -334,7 +336,6 @@ func _process(delta: float) -> void:
 		if _sonic_t >= 1.0:
 			_sonic_ring.visible = false
 
-	# Roar Camera Shake
 	if _shake_time > 0.0:
 		_shake_time = maxf(_shake_time - delta, 0.0)
 		camera.position = Vector3(randf_range(-1, 1), randf_range(-1, 1), 0.0) * _shake_amp * (_shake_time / 0.55)

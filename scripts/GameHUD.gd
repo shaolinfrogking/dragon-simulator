@@ -3,6 +3,30 @@ extends CanvasLayer
 
 signal zones_button_pressed
 
+class SpeedLinesOverlay:
+	extends Control
+	var intensity := 0.0
+	var _t := 0.0
+
+	func _process(delta: float) -> void:
+		if intensity > 0.02:
+			_t += delta * 18.0
+			queue_redraw()
+
+	func _draw() -> void:
+		if intensity <= 0.02:
+			return
+		var sz := size
+		var c := sz * 0.5
+		var max_r := sz.length() * 0.52
+		for i in 22:
+			var ang := TAU * float(i) / 22.0 + sin(_t * 0.3 + float(i)) * 0.04
+			var pulse := 0.5 + 0.5 * sin(_t + float(i) * 1.9)
+			var r0 := max_r * lerpf(0.62, 0.78, pulse)
+			var r1 := max_r * 1.02
+			var dir := Vector2(cos(ang), sin(ang))
+			draw_line(c + dir * r0, c + dir * r1, Color(1.0, 0.96, 0.90, intensity * 0.24 * pulse), 1.8)
+
 var dragon: DragonController
 
 var _zone_label: Label
@@ -15,6 +39,7 @@ var _banner_label: Label
 var _banner_timer := 0.0
 var _controls_bar: Label
 var _controls_visible := true
+var _speed_lines: SpeedLinesOverlay
 
 # Mobile / Touch Controls
 var _touch_root: Control
@@ -56,7 +81,11 @@ func _build_hud() -> void:
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(root)
 
-	# Top-Left Zone & Progress Card
+	_speed_lines = SpeedLinesOverlay.new()
+	_speed_lines.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_speed_lines.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(_speed_lines)
+
 	var tl := PanelContainer.new()
 	tl.position = Vector2(20, 18)
 	tl.add_theme_stylebox_override("panel", _make_box(Color(0.05, 0.07, 0.11, 0.72), Color(0.86, 0.78, 0.62, 0.45), 10))
@@ -73,12 +102,11 @@ func _build_hud() -> void:
 	tlv.add_child(_zone_label)
 
 	_stats_label = Label.new()
-	_stats_label.text = "Landmarks 0/5  •  Rings 0/6  •  Score 0"
+	_stats_label.text = "Orbs 0/24  •  Landmarks 0/5  •  Rings 0/6"
 	_stats_label.add_theme_font_size_override("font_size", 14)
 	_stats_label.add_theme_color_override("font_color", Color(0.84, 0.88, 0.94))
 	tlv.add_child(_stats_label)
 
-	# Top-Right ZONES + TOUCH buttons (always accessible on desktop & mobile)
 	var tr := HBoxContainer.new()
 	tr.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	tr.offset_left = -255
@@ -108,13 +136,12 @@ func _build_hud() -> void:
 	zbtn.pressed.connect(func(): zones_button_pressed.emit())
 	tr.add_child(zbtn)
 
-	# Centre-Top Discovery / Score Banner
 	_banner_panel = PanelContainer.new()
 	_banner_panel.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	_banner_panel.offset_left = -240
-	_banner_panel.offset_right = 240
-	_banner_panel.offset_top = 82
-	_banner_panel.offset_bottom = 132
+	_banner_panel.offset_left = -250
+	_banner_panel.offset_right = 250
+	_banner_panel.offset_top = 78
+	_banner_panel.offset_bottom = 128
 	_banner_panel.add_theme_stylebox_override("panel", _make_box(Color(0.10, 0.08, 0.05, 0.86), Color(0.98, 0.76, 0.34, 0.90), 12))
 	_banner_panel.visible = false
 	root.add_child(_banner_panel)
@@ -126,14 +153,13 @@ func _build_hud() -> void:
 	_banner_label.add_theme_color_override("font_color", Color(1.0, 0.92, 0.68))
 	_banner_panel.add_child(_banner_label)
 
-	# Bottom-Centre Flight Telemetry & Fire Stamina Bar
 	var bc := PanelContainer.new()
 	bc.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	bc.offset_left = -210
 	bc.offset_right = 210
-	bc.offset_top = -98
-	bc.offset_bottom = -34
-	bc.add_theme_stylebox_override("panel", _make_box(Color(0.05, 0.07, 0.11, 0.72), Color(0.76, 0.78, 0.84, 0.35), 10))
+	bc.offset_top = -96
+	bc.offset_bottom = -32
+	bc.add_theme_stylebox_override("panel", _make_box(Color(0.05, 0.07, 0.11, 0.70), Color(0.76, 0.78, 0.84, 0.35), 10))
 	root.add_child(bc)
 
 	var bcv := VBoxContainer.new()
@@ -184,13 +210,12 @@ func _build_hud() -> void:
 	_fire_bar.add_theme_stylebox_override("background", bg_sb)
 	fire_row.add_child(_fire_bar)
 
-	# Bottom Controls Hint Bar (Toggle with H)
 	_controls_bar = Label.new()
 	_controls_bar.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	_controls_bar.offset_left = -460
 	_controls_bar.offset_right = 460
-	_controls_bar.offset_top = -28
-	_controls_bar.offset_bottom = -6
+	_controls_bar.offset_top = -26
+	_controls_bar.offset_bottom = -4
 	_controls_bar.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_controls_bar.text = "Mouse / WASD Steer  •  Space Flap  •  Shift Dive Boost  •  Click / F Fire  •  R Roar  •  1/2/3 Zones  •  H Hide Hints"
 	_controls_bar.add_theme_font_size_override("font_size", 12)
@@ -203,7 +228,6 @@ func _build_touch_controls() -> void:
 	_touch_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_touch_root)
 
-	# Left Virtual Thumbstick Ring
 	_stick_base = Panel.new()
 	_stick_base.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	_stick_base.offset_left = 36
@@ -229,7 +253,6 @@ func _build_touch_controls() -> void:
 	_stick_knob.add_theme_stylebox_override("panel", sknob)
 	_stick_base.add_child(_stick_knob)
 
-	# Right Side Circular Multi-Touch Action Buttons (FLAP, FIRE, BOOST, ROAR)
 	_btn_fire = _make_round_touch_btn("FIRE", Vector2(-128, -148), 96, Color(0.88, 0.34, 0.10, 0.78), Color(1.0, 0.76, 0.36))
 	_btn_flap = _make_round_touch_btn("FLAP", Vector2(-240, -118), 86, Color(0.16, 0.42, 0.68, 0.76), Color(0.62, 0.88, 1.0))
 	_btn_boost = _make_round_touch_btn("BOOST", Vector2(-118, -258), 78, Color(0.22, 0.56, 0.42, 0.74), Color(0.58, 0.96, 0.78))
@@ -330,9 +353,9 @@ func _reset_stick() -> void:
 	if dragon:
 		dragon.touch_steer = Vector2.ZERO
 
-func set_zone_info(zone_name: String, lm_done: int, lm_total: int, rings_done: int, rings_total: int, score: int) -> void:
+func set_zone_info(zone_name: String, orbs_done: int, orbs_total: int, lm_done: int, lm_total: int, rings_done: int, rings_total: int, score: int) -> void:
 	_zone_label.text = zone_name.to_upper()
-	_stats_label.text = "Landmarks %d/%d  •  Rings %d/%d  •  Score %d" % [lm_done, lm_total, rings_done, rings_total, score]
+	_stats_label.text = "Orbs %d/%d  •  Landmarks %d/%d  •  Rings %d/%d  •  Score %d" % [orbs_done, orbs_total, lm_done, lm_total, rings_done, rings_total, score]
 
 func show_banner(msg: String) -> void:
 	_banner_label.text = msg
@@ -348,3 +371,5 @@ func _process(delta: float) -> void:
 		_alt_label.text = "ALT %d m" % int(round(dragon.global_position.y))
 		_spd_label.text = "SPD %d km/h" % int(round(dragon.speed * 1.85))
 		_fire_bar.value = dragon.fire_stamina * 100.0
+		if _speed_lines:
+			_speed_lines.intensity = clampf((dragon.speed_ratio - 0.58) * 2.1, 0.0, 1.0)

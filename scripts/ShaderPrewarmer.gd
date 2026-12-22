@@ -1,13 +1,15 @@
 class_name ShaderPrewarmer
 extends Node3D
-## Compiles all custom unshaded GLSL shaders and touches audio streams during startup
-## so the player experiences zero mid-flight stutter when breathing fire or entering any zone.
+## Compiles all 13 custom unshaded GLSL shaders during startup so there is zero mid-flight stutter.
 
 const SHADER_PATHS := [
 	"res://assets/shaders/sky_dome.gdshader",
 	"res://assets/shaders/world_lit.gdshader",
 	"res://assets/shaders/city_windows.gdshader",
 	"res://assets/shaders/water_shimmer.gdshader",
+	"res://assets/shaders/urban_ground.gdshader",
+	"res://assets/shaders/traffic_stream.gdshader",
+	"res://assets/shaders/dragon_orb.gdshader",
 	"res://assets/shaders/fire_breath.gdshader",
 	"res://assets/shaders/cloud_puff.gdshader",
 	"res://assets/shaders/sky_ring.gdshader",
@@ -33,7 +35,7 @@ func start_prewarm(cam: Camera3D) -> void:
 		var mi := MeshInstance3D.new()
 		mi.mesh = quad
 		mi.material_override = mat
-		mi.position = Vector3(-0.4 + float(i) * 0.08, -0.45, -1.5)
+		mi.position = Vector3(-0.48 + float(i) * 0.08, -0.45, -1.5)
 		cam.add_child(mi)
 		mi.add_to_group("_prewarm_quad")
 	_frames_left = 3

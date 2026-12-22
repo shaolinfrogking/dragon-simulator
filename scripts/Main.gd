@@ -12,7 +12,6 @@ var _shot_mode := ""
 var _shot_frames := 0
 
 func _ready() -> void:
-	# Apply Shadow of the Fen viewport optimisations (no MSAA/TAA, crisp Compatibility rendering)
 	var vp := get_viewport()
 	if vp:
 		vp.msaa_3d = Viewport.MSAA_DISABLED
@@ -40,7 +39,6 @@ func _ready() -> void:
 	_menu.zone_selected.connect(_on_zone_selected)
 	add_child(_menu)
 
-	# Check CLI args for automated screenshot verification
 	for a in OS.get_cmdline_user_args():
 		var s := String(a)
 		if s.begins_with("--shot="):
@@ -49,7 +47,6 @@ func _ready() -> void:
 	if _shot_mode != "":
 		_setup_screenshot_mode(_shot_mode)
 	else:
-		# Load London as live scenic backdrop behind Main Menu
 		_load_zone("london", false)
 		_menu.set_open(true)
 
@@ -58,15 +55,20 @@ func _setup_screenshot_mode(mode: String) -> void:
 		_load_zone("london", false)
 		_menu.set_open(true)
 		_hud.visible = false
-	elif mode == "london":
+	elif mode == "london" or mode == "london_v2":
 		_load_zone("london", true)
 		_menu.set_open(false)
 		_hud.visible = true
-	elif mode == "newyork":
+	elif mode == "london_low_v2":
+		_load_zone("london", true)
+		_dragon.reset_pose(Vector3(-235.0, 28.0, -32.0), -1.46, -0.05)
+		_menu.set_open(false)
+		_hud.visible = true
+	elif mode == "newyork" or mode == "newyork_v2":
 		_load_zone("newyork", true)
 		_menu.set_open(false)
 		_hud.visible = true
-	elif mode == "tokyo":
+	elif mode == "tokyo" or mode == "tokyo_v2":
 		_load_zone("tokyo", true)
 		_menu.set_open(false)
 		_hud.visible = true
@@ -75,13 +77,13 @@ func _setup_screenshot_mode(mode: String) -> void:
 		_dragon.set_demo_fire(true)
 		_menu.set_open(false)
 		_hud.visible = true
-	elif mode == "mobile":
+	elif mode == "mobile" or mode == "mobile_v2":
 		_load_zone("newyork", true)
 		_menu.set_open(false)
 		_hud.visible = true
 		_hud._touch_enabled = true
 		_hud._update_touch_visibility()
-	_shot_frames = 8
+	_shot_frames = 10
 
 func _on_zone_selected(zone_id: String) -> void:
 	_load_zone(zone_id, true)
@@ -133,14 +135,31 @@ func _unhandled_input(event: InputEvent) -> void:
 			_on_zone_selected("tokyo")
 
 func _process(delta: float) -> void:
-	# Animate zone props (e.g. rotating London Eye wheel)
 	if _current_zone.has("anim_nodes"):
 		for an in _current_zone["anim_nodes"]:
 			var n: Node3D = an["node"]
 			if is_instance_valid(n):
 				n.rotate(an["axis"], an["speed"] * delta)
 
-	# Handle screenshot capture mode
+	if _current_zone.has("boats"):
+		for b in _current_zone["boats"]:
+			var bn: Node3D = b["node"]
+			if not is_instance_valid(bn):
+				continue
+			var step: float = float(b["dir"]) * float(b["speed"]) * delta
+			if b["axis"] == "x":
+				bn.position.x += step
+				if bn.position.x > float(b["max"]):
+					bn.position.x = float(b["min"])
+				elif bn.position.x < float(b["min"]):
+					bn.position.x = float(b["max"])
+			else:
+				bn.position.z += step
+				if bn.position.z > float(b["max"]):
+					bn.position.z = float(b["min"])
+				elif bn.position.z < float(b["min"]):
+					bn.position.z = float(b["max"])
+
 	if _shot_mode != "":
 		_shot_frames -= 1
 		if _shot_frames <= 0:
@@ -158,7 +177,18 @@ func _process(delta: float) -> void:
 	var dpos := _dragon.global_position
 	var hud_dirty := false
 
-	# 1. Landmark Discovery
+	if _current_zone.has("orbs"):
+		for orb in _current_zone["orbs"]:
+			if not orb["collected"] and dpos.distance_to(orb["pos"]) < 16.5:
+				orb["collected"] = true
+				_score += 150
+				var onode: Node3D = orb["node"]
+				if is_instance_valid(onode):
+					onode.visible = false
+				_audio.play_ring_chime(1.22)
+				_hud.show_banner("DRAGON ORB COLLECTED  +150")
+				hud_dirty = true
+
 	for lm in _current_zone["landmarks"]:
 		if not lm["discovered"] and dpos.distance_to(lm["pos"]) < lm["radius"]:
 			lm["discovered"] = true
@@ -167,7 +197,6 @@ func _process(delta: float) -> void:
 			_hud.show_banner("DISCOVERED  %s  +500" % lm["name"])
 			hud_dirty = true
 
-	# 2. Sky Rings
 	for rg in _current_zone["rings"]:
 		if not rg["cleared"] and dpos.distance_to(rg["pos"]) < rg["radius"]:
 			rg["cleared"] = true
@@ -180,14 +209,12 @@ func _process(delta: float) -> void:
 			_hud.show_banner("SKY RING CLEARED  +250")
 			hud_dirty = true
 
-	# 3. Thermal Updrafts
 	for th in _current_zone["thermals"]:
 		var tp: Vector3 = th["pos"]
 		var horiz := Vector2(dpos.x - tp.x, dpos.z - tp.z).length()
 		if horiz < th["radius"] and dpos.y < th["height"]:
 			_dragon.vertical_vel = maxf(_dragon.vertical_vel, 32.0)
 
-	# 4. Fire Breath Targets (Sky Lanterns / Storm Braziers)
 	if _dragon.is_breathing_fire:
 		var origin := _dragon.get_fire_ray_origin()
 		var dir := _dragon.get_fire_ray_dir()
@@ -212,6 +239,13 @@ func _process(delta: float) -> void:
 func _refresh_hud() -> void:
 	if _current_zone.is_empty():
 		return
+	var orbs_done := 0
+	var orbs_total := 0
+	if _current_zone.has("orbs"):
+		orbs_total = _current_zone["orbs"].size()
+		for o in _current_zone["orbs"]:
+			if o["collected"]:
+				orbs_done += 1
 	var lm_done := 0
 	for lm in _current_zone["landmarks"]:
 		if lm["discovered"]:
@@ -220,4 +254,4 @@ func _refresh_hud() -> void:
 	for rg in _current_zone["rings"]:
 		if rg["cleared"]:
 			r_done += 1
-	_hud.set_zone_info(_current_zone["name"], lm_done, _current_zone["landmarks"].size(), r_done, _current_zone["rings"].size(), _score)
+	_hud.set_zone_info(_current_zone["name"], orbs_done, orbs_total, lm_done, _current_zone["landmarks"].size(), r_done, _current_zone["rings"].size(), _score)
