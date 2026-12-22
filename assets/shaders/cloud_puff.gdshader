@@ -1,10 +1,10 @@
 shader_type spatial;
-render_mode unshaded, cull_back, blend_mix, depth_draw_opaque;
+render_mode unshaded, cull_back, blend_mix, depth_draw_never;
 
-uniform vec3 top_color : source_color = vec3(0.96, 0.89, 0.82);
-uniform vec3 bottom_color : source_color = vec3(0.38, 0.36, 0.44);
+uniform vec3 top_color : source_color = vec3(1.0, 0.91, 0.82);
+uniform vec3 bottom_color : source_color = vec3(0.32, 0.30, 0.42);
 uniform vec3 fog_color : source_color = vec3(0.76, 0.56, 0.44);
-uniform float opacity = 0.78;
+uniform float opacity = 0.62;
 
 varying vec3 v_world_pos;
 varying vec3 v_normal;
@@ -18,10 +18,15 @@ void fragment() {
 	vec3 n = normalize(v_normal);
 	vec3 view_dir = normalize(CAMERA_POSITION_WORLD - v_world_pos);
 	float up = clamp(n.y * 0.5 + 0.5, 0.0, 1.0);
-	float silver = pow(1.0 - max(dot(n, view_dir), 0.0), 2.5) * 0.25;
-	vec3 col = mix(bottom_color, top_color, smoothstep(0.18, 0.86, up)) + top_color * silver;
+	float ndv = max(dot(n, view_dir), 0.0);
+	// Soft volumetric edge falloff + warm silver-lining sunset rim
+	float soft_edge = smoothstep(0.08, 0.65, ndv);
+	float silver = pow(1.0 - ndv, 2.2) * 0.34;
+	vec3 col = mix(bottom_color, top_color, smoothstep(0.15, 0.85, up)) + top_color * silver;
 	float dist = length(CAMERA_POSITION_WORLD - v_world_pos);
-	float fog_f = clamp((dist - 650.0) / 2200.0, 0.0, 0.78);
+	float near_fade = smoothstep(14.0, 52.0, dist);
+	float far_fade = 1.0 - smoothstep(1900.0, 3100.0, dist);
+	float fog_f = clamp((dist - 700.0) / 2200.0, 0.0, 0.78);
 	ALBEDO = mix(col, fog_color, fog_f);
-	ALPHA = opacity * (1.0 - smoothstep(2100.0, 3200.0, dist));
+	ALPHA = opacity * soft_edge * near_fade * far_fade;
 }

@@ -292,26 +292,39 @@ static func make_rooftop_props(blocks: Array, theme: Dictionary) -> MeshInstance
 	var beacon := Color(1.0, 0.20, 0.14, 0.0)
 	var heli_pad := Color(0.86, 0.76, 0.32, 0.18)
 
+	var crown_glow: Color = theme.get("window_a", Color(1.0, 0.86, 0.58))
+	crown_glow.a = 0.12
 	for i in blocks.size():
-		if i % 2 != 0:
-			continue
 		var b: Dictionary = blocks[i]
 		var pos: Vector3 = b["pos"]
 		var sz: Vector3 = b["size"]
 		var top_y := pos.y + sz.y
 		var cx := pos.x
 		var cz := pos.z
-		# Mechanical penthouse / AC chillers
-		mb.add_box(Vector3(cx + sz.x * 0.18, top_y + 1.8, cz - sz.z * 0.16), Vector3(sz.x * 0.32, 3.6, sz.z * 0.28), concrete)
-		mb.add_box(Vector3(cx - sz.x * 0.22, top_y + 1.1, cz + sz.z * 0.20), Vector3(sz.x * 0.20, 2.2, sz.z * 0.22), metal)
-		# Tall skyscrapers get red aviation beacon spire or illuminated helipad
-		if sz.y > 78.0:
-			if rng.randf() < 0.55:
-				var spire_h := rng.randf_range(12.0, 26.0)
-				mb.add_cylinder(Vector3(cx, top_y, cz), 0.55, 0.15, spire_h, 5, metal)
-				mb.add_sphere(Vector3(cx, top_y + spire_h + 0.6, cz), 1.1, 4, 5, beacon)
-			else:
-				mb.add_cylinder(Vector3(cx, top_y + 0.3, cz), minf(sz.x, sz.z) * 0.34, minf(sz.x, sz.z) * 0.34, 0.5, 10, heli_pad)
+		var bcol: Color = b.get("color", concrete)
+		bcol.a = 1.0
+		# Stepped architectural setbacks & glowing crown tiers on medium/tall towers!
+		if sz.y > 54.0:
+			var step_h := rng.randf_range(7.0, 18.0)
+			var step_w := sz.x * 0.66
+			var step_d := sz.z * 0.66
+			mb.add_box(Vector3(cx, top_y + step_h * 0.5, cz), Vector3(step_w, step_h, step_d), bcol * 1.12)
+			# Crisp illuminated architectural crown rim
+			if rng.randf() < 0.65:
+				mb.add_box(Vector3(cx, top_y + step_h - 1.2, cz), Vector3(step_w + 0.5, 1.5, step_d + 0.5), crown_glow)
+			top_y += step_h
+			if sz.y > 95.0:
+				var tier2_h := rng.randf_range(6.0, 14.0)
+				mb.add_box(Vector3(cx, top_y + tier2_h * 0.5, cz), Vector3(step_w * 0.62, tier2_h, step_d * 0.62), metal)
+				top_y += tier2_h
+				var spire_h := rng.randf_range(16.0, 34.0)
+				mb.add_cylinder(Vector3(cx, top_y, cz), 0.75, 0.16, spire_h, 5, metal)
+				mb.add_sphere(Vector3(cx, top_y + spire_h + 0.7, cz), 1.35, 4, 5, beacon)
+			elif rng.randf() < 0.45:
+				mb.add_cylinder(Vector3(cx, top_y + 0.3, cz), minf(step_w, step_d) * 0.36, minf(step_w, step_d) * 0.36, 0.5, 10, heli_pad)
+		elif i % 2 == 0:
+			mb.add_box(Vector3(cx + sz.x * 0.18, top_y + 1.6, cz - sz.z * 0.16), Vector3(sz.x * 0.32, 3.2, sz.z * 0.28), concrete)
+			mb.add_box(Vector3(cx - sz.x * 0.22, top_y + 1.0, cz + sz.z * 0.20), Vector3(sz.x * 0.20, 2.0, sz.z * 0.22), metal)
 
 	var mi := MeshInstance3D.new()
 	mi.name = "RooftopProps"
@@ -436,35 +449,43 @@ static func make_clouds_multimesh(seed_val: int, count: int, min_y: float, max_y
 	rng.seed = seed_val
 	var puff := SphereMesh.new()
 	puff.radius = 1.0
-	puff.height = 1.2
-	puff.radial_segments = 10
-	puff.rings = 6
+	puff.height = 1.25
+	puff.radial_segments = 12
+	puff.rings = 7
 
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.mesh = puff
-	mm.instance_count = count * 3
+	var puffs_per := 5
+	mm.instance_count = count * puffs_per
 
 	var idx := 0
 	for i in count:
 		var cx := rng.randf_range(-spread, spread)
 		var cz := rng.randf_range(-spread, spread)
 		var cy := rng.randf_range(min_y, max_y)
-		var main_r := rng.randf_range(38.0, 82.0)
-		for sub in 3:
-			var ox := rng.randf_range(-main_r * 0.7, main_r * 0.7) if sub > 0 else 0.0
-			var oz := rng.randf_range(-main_r * 0.5, main_r * 0.5) if sub > 0 else 0.0
-			var oy := rng.randf_range(-8.0, 10.0) if sub > 0 else 0.0
-			var s := main_r * (1.0 if sub == 0 else rng.randf_range(0.55, 0.85))
-			var basis := Basis.IDENTITY.scaled(Vector3(s * 1.45, s * 0.42, s * 1.05))
+		var base_r := rng.randf_range(34.0, 74.0)
+		var rot_y := rng.randf_range(0.0, TAU)
+		for p in puffs_per:
+			var ang := float(p) * (TAU / float(puffs_per)) + rng.randf_range(-0.35, 0.35)
+			var dist := 0.0 if p == 0 else base_r * rng.randf_range(0.45, 0.95)
+			var ox := cos(ang) * dist
+			var oz := sin(ang) * dist
+			var oy := rng.randf_range(-6.0, 12.0) if p > 0 else rng.randf_range(4.0, 14.0)
+			var rx := base_r * rng.randf_range(0.55, 1.08)
+			var ry := base_r * rng.randf_range(0.24, 0.44)
+			var rz := base_r * rng.randf_range(0.52, 1.02)
+			var basis := Basis(Vector3.UP, rot_y).scaled(Vector3(rx, ry, rz))
 			mm.set_instance_transform(idx, Transform3D(basis, Vector3(cx + ox, cy + oy, cz + oz)))
 			idx += 1
 
 	var mat := ShaderMaterial.new()
 	mat.shader = load("res://assets/shaders/cloud_puff.gdshader")
-	mat.set_shader_parameter("top_color", theme.get("cloud_top", Color(0.96, 0.89, 0.82)))
-	mat.set_shader_parameter("bottom_color", theme.get("cloud_bottom", Color(0.38, 0.36, 0.44)))
-	mat.set_shader_parameter("fog_color", theme.get("fog_color", Color(0.76, 0.56, 0.44)))
+	mat.set_shader_parameter("cloud_top", theme.get("cloud_top", Color(1.0, 0.92, 0.80)))
+	mat.set_shader_parameter("cloud_bottom", theme.get("cloud_bottom", Color(0.52, 0.42, 0.56)))
+	mat.set_shader_parameter("sun_dir", theme.get("sun_dir", Vector3(-0.6, 0.35, -0.7)))
+	mat.set_shader_parameter("sun_rim", theme.get("sun_color", Color(1.0, 0.78, 0.48)))
+	mat.set_shader_parameter("alpha_base", theme.get("cloud_alpha", 0.56))
 
 	var mmi := MultiMeshInstance3D.new()
 	mmi.name = "CloudsMultiMesh"
@@ -513,6 +534,21 @@ static func make_lantern(pos: Vector3) -> MeshInstance3D:
 	mat.shader = load("res://assets/shaders/world_lit.gdshader")
 	var mi := MeshInstance3D.new()
 	mi.mesh = mb.commit()
+	mi.material_override = mat
+	mi.position = pos
+	return mi
+
+static func make_collect_burst(pos: Vector3, col: Color = Color(1.0, 0.86, 0.34)) -> MeshInstance3D:
+	var torus := TorusMesh.new()
+	torus.inner_radius = 2.5
+	torus.outer_radius = 4.2
+	torus.rings = 18
+	torus.ring_segments = 8
+	var mat := ShaderMaterial.new()
+	mat.shader = load("res://assets/shaders/sky_ring.gdshader")
+	mat.set_shader_parameter("ring_color", col)
+	var mi := MeshInstance3D.new()
+	mi.mesh = torus
 	mi.material_override = mat
 	mi.position = pos
 	return mi

@@ -7,6 +7,7 @@ var _menu: MainMenuUI
 var _hud: GameHUD
 
 var _current_zone: Dictionary = {}
+var _bursts: Array = []
 var _score := 0
 var _shot_mode := ""
 var _shot_frames := 0
@@ -33,6 +34,10 @@ func _ready() -> void:
 	_hud.dragon = _dragon
 	_hud.visible = false
 	_hud.zones_button_pressed.connect(_open_menu)
+	_hud.music_toggle_pressed.connect(func():
+		var on := _audio.toggle_music()
+		_hud.set_music_state(on)
+	)
 	add_child(_hud)
 
 	_menu = MainMenuUI.new()
@@ -55,7 +60,7 @@ func _setup_screenshot_mode(mode: String) -> void:
 		_load_zone("london", false)
 		_menu.set_open(true)
 		_hud.visible = false
-	elif mode == "london" or mode == "london_v2":
+	elif mode in ["london", "london_v2", "london_v3"]:
 		_load_zone("london", true)
 		_menu.set_open(false)
 		_hud.visible = true
@@ -64,11 +69,11 @@ func _setup_screenshot_mode(mode: String) -> void:
 		_dragon.reset_pose(Vector3(-235.0, 28.0, -32.0), -1.46, -0.05)
 		_menu.set_open(false)
 		_hud.visible = true
-	elif mode == "newyork" or mode == "newyork_v2":
+	elif mode in ["newyork", "newyork_v2", "newyork_v3"]:
 		_load_zone("newyork", true)
 		_menu.set_open(false)
 		_hud.visible = true
-	elif mode == "tokyo" or mode == "tokyo_v2":
+	elif mode in ["tokyo", "tokyo_v2", "tokyo_v3"]:
 		_load_zone("tokyo", true)
 		_menu.set_open(false)
 		_hud.visible = true
@@ -77,8 +82,8 @@ func _setup_screenshot_mode(mode: String) -> void:
 		_dragon.set_demo_fire(true)
 		_menu.set_open(false)
 		_hud.visible = true
-	elif mode == "mobile" or mode == "mobile_v2":
-		_load_zone("newyork", true)
+	elif mode in ["mobile", "mobile_v2", "mobile_v3"]:
+		_load_zone("london", true)
 		_menu.set_open(false)
 		_hud.visible = true
 		_hud._touch_enabled = true
@@ -86,10 +91,11 @@ func _setup_screenshot_mode(mode: String) -> void:
 	_shot_frames = 10
 
 func _on_zone_selected(zone_id: String) -> void:
+	_audio.ensure_audio_started()
 	_load_zone(zone_id, true)
 	_menu.set_open(false)
 	_hud.visible = true
-	if not _dragon.touch_mode and not DisplayServer.is_touchscreen_available():
+	if not _dragon.touch_mode and not _hud._touch_enabled:
 		Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
 
 func _open_menu() -> void:
@@ -100,6 +106,7 @@ func _open_menu() -> void:
 func _load_zone(zone_id: String, start_flying: bool) -> void:
 	if _current_zone.has("root") and is_instance_valid(_current_zone["root"]):
 		(_current_zone["root"] as Node).queue_free()
+	_bursts.clear()
 
 	match zone_id:
 		"newyork":
@@ -116,6 +123,13 @@ func _load_zone(zone_id: String, start_flying: bool) -> void:
 	_refresh_hud()
 	if start_flying:
 		_hud.show_banner("%s — %s" % [_current_zone["name"], _current_zone["subtitle"]])
+
+func _spawn_burst(pos: Vector3, col: Color) -> void:
+	if not _current_zone.has("root") or not is_instance_valid(_current_zone["root"]):
+		return
+	var b := WorldBuilder.make_collect_burst(pos, col)
+	(_current_zone["root"] as Node).add_child(b)
+	_bursts.append({ "node": b, "t": 0.0 })
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
@@ -160,6 +174,21 @@ func _process(delta: float) -> void:
 				elif bn.position.z < float(b["min"]):
 					bn.position.z = float(b["max"])
 
+	# Animate 3D orb/ring collection bursts
+	for bi in range(_bursts.size() - 1, -1, -1):
+		var bd: Dictionary = _bursts[bi]
+		var bnode: MeshInstance3D = bd["node"]
+		bd["t"] = float(bd["t"]) + delta * 2.4
+		var t: float = bd["t"]
+		if t >= 1.0 or not is_instance_valid(bnode):
+			if is_instance_valid(bnode):
+				bnode.queue_free()
+			_bursts.remove_at(bi)
+		else:
+			var sc := 1.0 + t * 5.5
+			bnode.scale = Vector3(sc, sc, sc)
+			bnode.rotation.x += delta * 4.0
+
 	if _shot_mode != "":
 		_shot_frames -= 1
 		if _shot_frames <= 0:
@@ -179,14 +208,15 @@ func _process(delta: float) -> void:
 
 	if _current_zone.has("orbs"):
 		for orb in _current_zone["orbs"]:
-			if not orb["collected"] and dpos.distance_to(orb["pos"]) < 16.5:
+			if not orb["collected"] and dpos.distance_to(orb["pos"]) < 17.5:
 				orb["collected"] = true
 				_score += 150
 				var onode: Node3D = orb["node"]
 				if is_instance_valid(onode):
 					onode.visible = false
+				_spawn_burst(orb["pos"], Color(1.0, 0.88, 0.36))
 				_audio.play_ring_chime(1.22)
-				_hud.show_banner("DRAGON ORB COLLECTED  +150")
+				_hud.show_banner("+150  Dragon Orb!")
 				hud_dirty = true
 
 	for lm in _current_zone["landmarks"]:
@@ -194,7 +224,7 @@ func _process(delta: float) -> void:
 			lm["discovered"] = true
 			_score += 500
 			_audio.play_landmark_chime()
-			_hud.show_banner("DISCOVERED  %s  +500" % lm["name"])
+			_hud.show_banner("%s Discovered!  +500" % lm["name"])
 			hud_dirty = true
 
 	for rg in _current_zone["rings"]:
@@ -204,16 +234,17 @@ func _process(delta: float) -> void:
 			var mi: MeshInstance3D = rg["node"]
 			if is_instance_valid(mi) and mi.material_override is ShaderMaterial:
 				(mi.material_override as ShaderMaterial).set_shader_parameter("cleared", 1.0)
-			_dragon.speed = minf(_dragon.speed + 24.0, _dragon.max_speed + 18.0)
+			_spawn_burst(rg["pos"], Color(0.36, 1.0, 0.68))
+			_dragon.speed = minf(_dragon.speed + 26.0, _dragon.max_speed + 20.0)
 			_audio.play_ring_chime(1.08)
-			_hud.show_banner("SKY RING CLEARED  +250")
+			_hud.show_banner("Sky Ring Cleared!  +250")
 			hud_dirty = true
 
 	for th in _current_zone["thermals"]:
 		var tp: Vector3 = th["pos"]
 		var horiz := Vector2(dpos.x - tp.x, dpos.z - tp.z).length()
 		if horiz < th["radius"] and dpos.y < th["height"]:
-			_dragon.vertical_vel = maxf(_dragon.vertical_vel, 32.0)
+			_dragon.vertical_vel = maxf(_dragon.vertical_vel, 34.0)
 
 	if _dragon.is_breathing_fire:
 		var origin := _dragon.get_fire_ray_origin()
@@ -223,14 +254,15 @@ func _process(delta: float) -> void:
 				continue
 			var to_lt: Vector3 = lt["pos"] - origin
 			var dist := to_lt.length()
-			if dist < 68.0 and to_lt.normalized().dot(dir) > 0.86:
+			if dist < 72.0 and to_lt.normalized().dot(dir) > 0.85:
 				lt["ignited"] = true
 				_score += 300
 				var mi: MeshInstance3D = lt["node"]
 				if is_instance_valid(mi):
 					mi.scale = Vector3(1.65, 1.65, 1.65)
+				_spawn_burst(lt["pos"], Color(1.0, 0.52, 0.14))
 				_audio.play_ring_chime(1.32)
-				_hud.show_banner("LANTERN IGNITED  +300")
+				_hud.show_banner("Lantern Ignited!  +300")
 				hud_dirty = true
 
 	if hud_dirty:

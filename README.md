@@ -2,7 +2,9 @@
 
 ![Dragon Simulator Cover](artwork/dragon-simulator-cover-real.jpg)
 
-A first person open world dragon flight simulator built in **Godot 4.3** for desktop and mobile browsers. Soar high over iconic city skylines or swoop low along glowing avenues, bridges, parks and waterfronts across **London**, **New York** and **Tokyo**.
+### **[Play Now in Your Browser (Desktop & Mobile)](https://shaolinfrogking.github.io/dragon-simulator/)**
+
+A first person open world dragon flight simulator built in **Godot 4.3** for desktop and mobile browsers. Soar through 3D sunset clouds as a **dark emerald dragon**, swoop low along glowing avenues, bridges, parks and waterfronts, and breathe fire across **London**, **New York** and **Tokyo** to a soaring full orchestral score.
 
 ---
 
@@ -11,30 +13,29 @@ A first person open world dragon flight simulator built in **Godot 4.3** for des
 ### England — London
 Golden sunset over the River Thames featuring **Big Ben and the Houses of Parliament**, the rotating **London Eye**, **Tower Bridge**, **The Shard**, **The Gherkin and Canary Wharf**, **St James's Park and Hyde Park**, river cruisers, glowing embankment street lamps and live traffic along the Thames.
 
-![London Skyline](screenshots/london_v2.png)
-![London Low Altitude Swoop](screenshots/london_low_v2.png)
+![London v3 Skyline](screenshots/london_v3.png)
 
 ### America — New York
 Golden hour twilight over Manhattan featuring the **Statue of Liberty**, **One World Trade Center**, **Brooklyn Bridge**, **Empire State Building**, **Chrysler Building**, **Central Park**, harbour ferries and traffic streams gliding along the avenues.
 
-![New York Twilight](screenshots/newyork_v2.png)
+![New York v3 Twilight](screenshots/newyork_v3.png)
 
 ### Japan — Tokyo
 Electric neon dusk beneath snow capped **Mount Fuji** featuring **Tokyo Tower**, **Tokyo Skytree**, **Senso-ji Red Pagoda and Torii Gate**, blooming **sakura cherry blossom parks**, **Rainbow Bridge**, Tokyo Bay ferries and neon lit skyscrapers.
 
-![Tokyo Neon Dusk](screenshots/tokyo_v2.png)
+![Tokyo v3 Neon Dusk](screenshots/tokyo_v3.png)
 
 ---
 
-## Gameplay and Features
+## What's New in v3
 
-- **First Person Dragon Flight** with sculpted reptilian snout, glowing nostrils, curved twin horns, articulated sweeping wings, dynamic FOV kick and radial wind speed streaks during dives and boosts.
-- **Dragon Fire Breath and Sonic Roar** with recharging stamina, glowing volumetric style flame shader, firelight reflection across scales and procedural audio.
-- **Optional Open World Exploration** with 24 glowing **Dragon Orbs**, 5 discoverable **Iconic Landmarks**, 6 golden **Sky Rings**, rising **Thermal Updrafts** and ignitable **Sky Lanterns** in every city.
-- **Living City Atmosphere** with procedural urban road grids, lane markings, crosswalks, glowing street lamps, animated moving headlight and taillight traffic streams, moving river and harbour boats, lush parks and rooftop details.
-- **Desktop and Mobile Touch Ready** with automatic touchscreen detection, responsive virtual thumbstick, circular **FLAP**, **FIRE**, **BOOST** and **ROAR** buttons, plus a quick **ZONES** switcher.
+- **Big Thumb Friendly Mobile Controls** with a large 240 px left virtual thumbstick, full bottom left quadrant dynamic touch capture, large circular **FIRE**, **FLAP**, **BOOST** and **ROAR** buttons, and big top right **ZONES**, **TOUCH** and **Music** buttons.
+- **Dark Emerald Iridescent Dragon** with deep forest green scale relief shading, obsidian jade dorsal spines, curved sculpted horns, glowing molten nostrils and veined emerald wings.
+- **Epic Studio Recorded Orchestral Music** featuring *The Rise of Heroes* by Shane Ivers (Silverman Sound Studios, CC BY 4.0) with automatic WebAudio start on first tap or click and an in game mute toggle.
+- **Upgraded Skylines and Fly Through 3D Clouds** with stepped architectural setbacks, glowing skyscraper crowns, aviation beacon spires, richer glass reflections and multi layered 3D clouds you can soar right through.
+- **Juicy Flight and Collectibles** with swoopy banking turns, dual layer fire breath with rising embers, radial dive speed lines, 3D shockwave collect bursts and 24 optional glowing **Dragon Orbs** per city.
 
-![Mobile Touch Controls](screenshots/mobile_v2.png)
+![Mobile Touch Controls v3](screenshots/mobile_v3.png)
 
 ---
 
@@ -42,16 +43,16 @@ Electric neon dusk beneath snow capped **Mount Fuji** featuring **Tokyo Tower**,
 
 | Action | Desktop | Mobile and Touch |
 | --- | --- | --- |
-| Steer and Bank | Mouse / WASD / Arrow keys | Left virtual thumbstick |
+| Steer and Bank | Mouse / WASD / Arrow keys | Left virtual thumbstick (touch anywhere bottom left) |
 | Wing Flap | Space | **FLAP** button |
 | Dive and Speed Boost | Shift | Hold **BOOST** button |
 | Dragon Fire Breath | Left Click / F | Hold **FIRE** button |
 | Dragon Roar | R | **ROAR** button |
 | Switch City Zone | 1 / 2 / 3 / M / Esc | **ZONES** button |
-| Hide HUD Hints | H | Automatic in touch mode |
+| Music On / Off | ♫ button | ♫ button |
 
 ---
 
-## Built for Smooth Performance
+## Credits
 
-Engineered with Godot 4.3 **GL Compatibility** and a single threaded **WebGL2** export pipeline for smooth frame rates on older laptops and mobile phones. All 13 shaders are custom lightweight unshaded GLSL shaders pre warmed at startup, with MultiMeshInstance3D batching and merged ArrayMesh architecture keeping draw calls minimal.
+- Music, *The Rise of Heroes* by Shane Ivers (https://www.silvermansound.com), licensed under Creative Commons Attribution 4.0 International (CC BY 4.0).
