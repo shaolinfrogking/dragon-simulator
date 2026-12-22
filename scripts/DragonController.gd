@@ -1,0 +1,352 @@
+class_name DragonController
+extends Node3D
+
+signal flap_triggered
+signal roar_triggered
+
+var camera: Camera3D
+var audio: AudioController
+
+# Flight state
+var active := false
+var speed := 76.0
+var min_speed := 36.0
+var cruise_speed := 78.0
+var max_speed := 158.0
+var yaw := 0.0
+var pitch := 0.0
+var roll := 0.0
+var vertical_vel := 0.0
+
+# Fire breath & Roar state
+var fire_stamina := 1.0
+var is_breathing_fire := false
+var demo_fire := false
+var _fire_intensity := 0.0
+var _roar_cooldown := 0.0
+var _shake_time := 0.0
+var _shake_amp := 0.0
+
+# Wing animation state
+var _flap_phase := 0.0
+var _flap_boost := 0.0
+var _wing_left: Node3D
+var _wing_right: Node3D
+var _snout_node: Node3D
+var _fire_cone: MeshInstance3D
+var _fire_mat: ShaderMaterial
+var _dragon_mat: ShaderMaterial
+var _sonic_ring: MeshInstance3D
+var _sonic_t := 1.0
+var _embers: Array = []
+
+# Touch & Mobile inputs (driven by GameHUD)
+var touch_mode := false
+var touch_steer := Vector2.ZERO
+var touch_fire := false
+var touch_boost := false
+
+var _mouse_delta := Vector2.ZERO
+
+func _ready() -> void:
+	camera = Camera3D.new()
+	camera.name = "DragonCamera"
+	camera.fov = 74.0
+	camera.near = 0.25
+	camera.far = 4800.0
+	add_child(camera)
+
+	_build_first_person_dragon()
+
+func _build_first_person_dragon() -> void:
+	_dragon_mat = ShaderMaterial.new()
+	_dragon_mat.shader = load("res://assets/shaders/dragon_scale.gdshader")
+
+	var dark_scale := Color(0.24, 0.20, 0.18, 1.0)
+	var horn_col := Color(0.42, 0.36, 0.28, 1.0)
+	var wing_mem := Color(0.32, 0.18, 0.14, 1.0)
+
+	# Left & Right Sweeping Photorealistic Dragon Wings framing the outer viewport edges
+	for side in [-1.0, 1.0]:
+		var pivot := Node3D.new()
+		pivot.position = Vector3(side * 1.48, -0.58, -0.85)
+		var mb := WorldBuilder.MeshBuilder.new()
+		var shoulder := Vector3(0.0, 0.0, 0.0)
+		var elbow := Vector3(side * 0.95, 0.36, -0.58)
+		var wrist := Vector3(side * 1.85, 0.48, -1.05)
+		var tip := Vector3(side * 3.10, 0.18, -1.55)
+		mb.add_beam(shoulder, elbow, 0.075, dark_scale)
+		mb.add_beam(elbow, wrist, 0.06, dark_scale)
+		mb.add_beam(wrist, tip, 0.042, dark_scale)
+		mb.add_cone(wrist + Vector3(0.0, 0.04, -0.10), 0.038, 0.22, 5, horn_col)
+		var f1 := Vector3(side * 2.55, -0.22, -0.82)
+		var f2 := Vector3(side * 1.82, -0.34, -0.32)
+		var f3 := Vector3(side * 1.05, -0.36, 0.15)
+		mb.add_beam(wrist, f1, 0.03, dark_scale)
+		mb.add_beam(wrist, f2, 0.028, dark_scale)
+		mb.add_beam(elbow, f3, 0.026, dark_scale)
+		mb.add_quad(shoulder, elbow, f3, shoulder + Vector3(0.0, -0.3, 0.3), wing_mem)
+		mb.add_quad(elbow, wrist, f2, f3, wing_mem)
+		mb.add_quad(wrist, tip, f1, f2, wing_mem)
+
+		var mi := MeshInstance3D.new()
+		mi.mesh = mb.commit()
+		mi.material_override = _dragon_mat
+		pivot.add_child(mi)
+		camera.add_child(pivot)
+		if side < 0.0:
+			_wing_left = pivot
+		else:
+			_wing_right = pivot
+
+	# Sleek Tapered Dragon Snout, Brow Ridges & Swept Horns low at bottom edge
+	_snout_node = Node3D.new()
+	_snout_node.position = Vector3(0.0, -0.94, -1.25)
+	var smb := WorldBuilder.MeshBuilder.new()
+	smb.add_box(Vector3(0.0, 0.0, -0.25), Vector3(0.24, 0.11, 0.65), dark_scale)
+	smb.add_beam(Vector3(-0.10, 0.02, -0.15), Vector3(-0.04, -0.02, -0.82), 0.055, dark_scale)
+	smb.add_beam(Vector3( 0.10, 0.02, -0.15), Vector3( 0.04, -0.02, -0.82), 0.055, dark_scale)
+	# Swept-back curved horns
+	smb.add_beam(Vector3(-0.18, 0.09, 0.10), Vector3(-0.46, 0.28, 0.36), 0.04, horn_col)
+	smb.add_beam(Vector3( 0.18, 0.09, 0.10), Vector3( 0.46, 0.28, 0.36), 0.04, horn_col)
+	for nz in [-0.12, -0.34, -0.56]:
+		smb.add_cone(Vector3(0.0, 0.06, nz), 0.026, 0.09, 4, horn_col)
+	var smi := MeshInstance3D.new()
+	smi.mesh = smb.commit()
+	smi.material_override = _dragon_mat
+	_snout_node.add_child(smi)
+	camera.add_child(_snout_node)
+
+	# Volumetric-style Unshaded Fire Breath Plume Cone
+	var cyl := CylinderMesh.new()
+	cyl.top_radius = 0.38
+	cyl.bottom_radius = 4.6
+	cyl.height = 58.0
+	cyl.radial_segments = 14
+	cyl.rings = 10
+	cyl.cap_top = false
+	cyl.cap_bottom = false
+
+	_fire_mat = ShaderMaterial.new()
+	_fire_mat.shader = load("res://assets/shaders/fire_breath.gdshader")
+	_fire_mat.set_shader_parameter("intensity", 0.0)
+
+	_fire_cone = MeshInstance3D.new()
+	_fire_cone.mesh = cyl
+	_fire_cone.material_override = _fire_mat
+	_fire_cone.position = Vector3(0.0, -0.72, -30.5)
+	_fire_cone.rotation_degrees = Vector3(90.0, 0.0, 0.0)
+	_fire_cone.visible = false
+	camera.add_child(_fire_cone)
+
+	# Sonic Roar Shockwave Ring
+	var ring_m := TorusMesh.new()
+	ring_m.inner_radius = 1.6
+	ring_m.outer_radius = 2.0
+	ring_m.rings = 20
+	ring_m.ring_segments = 8
+	var rmat := ShaderMaterial.new()
+	rmat.shader = load("res://assets/shaders/sky_ring.gdshader")
+	rmat.set_shader_parameter("ring_color", Color(1.0, 0.62, 0.22))
+	_sonic_ring = MeshInstance3D.new()
+	_sonic_ring.mesh = ring_m
+	_sonic_ring.material_override = rmat
+	_sonic_ring.rotation_degrees = Vector3(90.0, 0.0, 0.0)
+	_sonic_ring.visible = false
+	camera.add_child(_sonic_ring)
+
+func set_sun_dir(sdir: Vector3) -> void:
+	if _dragon_mat:
+		_dragon_mat.set_shader_parameter("sun_dir", sdir)
+
+func reset_pose(pos: Vector3, start_yaw: float, start_pitch: float) -> void:
+	global_position = pos
+	yaw = start_yaw
+	pitch = start_pitch
+	roll = 0.0
+	speed = cruise_speed
+	vertical_vel = 0.0
+	fire_stamina = 1.0
+	_fire_intensity = 0.0
+	_apply_transform()
+
+func trigger_flap() -> void:
+	if not active:
+		return
+	_flap_boost = 1.0
+	vertical_vel = maxf(vertical_vel, 0.0) + 26.0
+	speed = minf(speed + 14.0, max_speed)
+	if audio:
+		audio.play_wingbeat()
+	flap_triggered.emit()
+
+func trigger_roar() -> void:
+	if not active or _roar_cooldown > 0.0:
+		return
+	_roar_cooldown = 1.4
+	_shake_time = 0.55
+	_shake_amp = 0.16
+	_sonic_t = 0.0
+	_sonic_ring.visible = true
+	if audio:
+		audio.play_roar()
+	roar_triggered.emit()
+
+func set_demo_fire(on: bool) -> void:
+	demo_fire = on
+	if on:
+		_fire_intensity = 1.0
+		_fire_cone.visible = true
+		_fire_mat.set_shader_parameter("intensity", 1.0)
+		_dragon_mat.set_shader_parameter("fire_glow", 1.0)
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not active:
+		return
+	if event is InputEventScreenTouch:
+		touch_mode = true
+		return
+	if event is InputEventMouseMotion and Input.get_mouse_mode() == Input.MOUSE_MODE_CAPTURED:
+		_mouse_delta += (event as InputEventMouseMotion).relative
+	elif event is InputEventMouseButton and not touch_mode:
+		var mb := event as InputEventMouseButton
+		if mb.button_index == MOUSE_BUTTON_LEFT and mb.pressed:
+			if Input.get_mouse_mode() != Input.MOUSE_MODE_CAPTURED:
+				Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
+	elif event is InputEventKey and event.pressed and not event.echo:
+		var kc := (event as InputEventKey).keycode
+		if kc == KEY_SPACE:
+			trigger_flap()
+		elif kc == KEY_R:
+			trigger_roar()
+
+func _process(delta: float) -> void:
+	if not active:
+		if audio:
+			audio.set_fire_active(false)
+			audio.update_wind(0.15)
+		return
+
+	_roar_cooldown = maxf(_roar_cooldown - delta, 0.0)
+
+	# Steering inputs (Desktop Mouse + Keyboard + Arrow fallback + Mobile Touch Thumbstick)
+	var steer_x := 0.0
+	var steer_y := 0.0
+	if Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT):
+		steer_x -= 1.0
+	if Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT):
+		steer_x += 1.0
+	if Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP):
+		steer_y += 1.0
+	if Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN):
+		steer_y -= 1.0
+
+	# Combine touch virtual thumbstick
+	steer_x = clampf(steer_x + touch_steer.x, -1.0, 1.0)
+	steer_y = clampf(steer_y - touch_steer.y, -1.0, 1.0)
+
+	# Apply mouse look when pointer-locked
+	if _mouse_delta.length_squared() > 0.0:
+		yaw -= _mouse_delta.x * 0.0026
+		pitch = clampf(pitch - _mouse_delta.y * 0.0022, -1.15, 1.15)
+		roll = lerpf(roll, clampf(-_mouse_delta.x * 0.015, -0.68, 0.68), clampf(delta * 8.0, 0.0, 1.0))
+		_mouse_delta = Vector2.ZERO
+
+	# Keyboard / Touch smooth turning & banking
+	yaw -= steer_x * 1.45 * delta
+	pitch = clampf(pitch + steer_y * 1.15 * delta, -1.15, 1.15)
+	var target_roll := -steer_x * 0.58
+	if Input.is_key_pressed(KEY_Q):
+		target_roll = 0.65
+	elif Input.is_key_pressed(KEY_E):
+		target_roll = -0.65
+	roll = lerpf(roll, target_roll, clampf(delta * 5.0, 0.0, 1.0))
+
+	# Speed & Dive/Boost physics
+	var boosting := Input.is_key_pressed(KEY_SHIFT) or touch_boost
+	var target_spd := max_speed if boosting else cruise_speed
+	# Diving accelerates, climbing gently slows
+	target_spd += -sin(pitch) * 38.0
+	target_spd = clampf(target_spd, min_speed, max_speed + 20.0)
+	speed = lerpf(speed, target_spd, clampf(delta * (3.2 if boosting else 1.8), 0.0, 1.0))
+
+	# Gentle gravity decay on wingbeat lift
+	vertical_vel = lerpf(vertical_vel, 0.0, clampf(delta * 2.4, 0.0, 1.0))
+
+	_apply_transform()
+
+	# Move dragon forward along facing direction + vertical lift
+	var fwd := -global_transform.basis.z
+	global_position += (fwd * speed + Vector3.UP * vertical_vel) * delta
+
+	# Keep above water/ground and within playable airspace
+	if global_position.y < 14.0:
+		global_position.y = 14.0
+		if pitch < 0.0:
+			pitch = lerpf(pitch, 0.08, delta * 8.0)
+	elif global_position.y > 680.0:
+		global_position.y = 680.0
+	global_position.x = clampf(global_position.x, -1600.0, 1600.0)
+	global_position.z = clampf(global_position.z, -1600.0, 1600.0)
+
+	# Dynamic FOV kick during dives & boosts
+	var speed_ratio := clampf((speed - min_speed) / (max_speed - min_speed), 0.0, 1.2)
+	camera.fov = lerpf(camera.fov, lerpf(72.0, 92.0, clampf(speed_ratio, 0.0, 1.0)), clampf(delta * 5.0, 0.0, 1.0))
+	if audio:
+		audio.update_wind(speed_ratio)
+
+	# Fire Breath (Left Click when locked, F key, or Mobile Touch FIRE button)
+	var mouse_fire := (not touch_mode) and Input.get_mouse_mode() == Input.MOUSE_MODE_CAPTURED and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
+	var want_fire := demo_fire or mouse_fire or Input.is_key_pressed(KEY_F) or touch_fire
+	if want_fire and fire_stamina > 0.02:
+		is_breathing_fire = true
+		fire_stamina = maxf(fire_stamina - delta * 0.28, 0.0)
+	else:
+		is_breathing_fire = false
+		fire_stamina = minf(fire_stamina + delta * 0.20, 1.0)
+
+	_fire_intensity = lerpf(_fire_intensity, 1.0 if is_breathing_fire else 0.0, clampf(delta * 12.0, 0.0, 1.0))
+	_fire_cone.visible = _fire_intensity > 0.03
+	_fire_mat.set_shader_parameter("intensity", _fire_intensity)
+	_dragon_mat.set_shader_parameter("fire_glow", _fire_intensity)
+	if audio:
+		audio.set_fire_active(is_breathing_fire)
+
+	# Animate First-Person Dragon Wings & Snout
+	_flap_boost = maxf(_flap_boost - delta * 1.9, 0.0)
+	_flap_phase += delta * (9.0 if _flap_boost > 0.05 else 1.8)
+	var flap_ang := sin(_flap_phase) * (0.48 * _flap_boost + 0.05)
+	var tuck := 0.32 if boosting else 0.0
+	if _wing_left and _wing_right:
+		_wing_left.rotation = Vector3(-0.08 - tuck * 0.4, 0.14 + tuck, -flap_ang + roll * 0.22)
+		_wing_right.rotation = Vector3(-0.08 - tuck * 0.4, -0.14 - tuck, flap_ang + roll * 0.22)
+	if _snout_node:
+		var fire_dip := -0.06 * _fire_intensity
+		var roar_lift := 0.12 if _shake_time > 0.1 else 0.0
+		_snout_node.position.y = -0.94 + sin(_flap_phase * 0.5) * 0.02 + fire_dip + roar_lift
+
+	# Sonic Roar Ring Animation
+	if _sonic_t < 1.0:
+		_sonic_t += delta * 2.2
+		_sonic_ring.position = Vector3(0.0, -0.4, -4.0 - _sonic_t * 48.0)
+		var sc := 1.0 + _sonic_t * 14.0
+		_sonic_ring.scale = Vector3(sc, sc, sc)
+		if _sonic_t >= 1.0:
+			_sonic_ring.visible = false
+
+	# Roar Camera Shake
+	if _shake_time > 0.0:
+		_shake_time = maxf(_shake_time - delta, 0.0)
+		camera.position = Vector3(randf_range(-1, 1), randf_range(-1, 1), 0.0) * _shake_amp * (_shake_time / 0.55)
+	else:
+		camera.position = Vector3.ZERO
+
+func _apply_transform() -> void:
+	var b := Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, pitch) * Basis(Vector3.BACK, roll)
+	global_transform = Transform3D(b, global_position)
+
+func get_fire_ray_origin() -> Vector3:
+	return camera.global_position + (-camera.global_transform.basis.z) * 4.0
+
+func get_fire_ray_dir() -> Vector3:
+	return -camera.global_transform.basis.z
