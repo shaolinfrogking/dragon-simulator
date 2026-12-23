@@ -1,15 +1,41 @@
 class_name ScoreboardManager
 extends RefCounted
 
-const SAVE_PATH := "user://scoreboard_v7.cfg"
-const LS_KEY := "dragon_sim_v7_scores"
-const LEGACY_LS_KEY := "dragon_sim_v5_scores"
+const SAVE_PATH := "user://scoreboard_v9.cfg"
+const LS_KEY := "dragon_sim_v9_scores"
+const LEGACY_LS_KEY := "dragon_sim_v7_scores"
 const MAX_ENTRIES := 5
+
+const CITY_ORDER := ["london", "newyork", "tokyo", "dubai", "reykjavik"]
+
+const CITY_LABELS := {
+	"london": "LONDON",
+	"newyork": "NEW YORK",
+	"tokyo": "TOKYO",
+	"dubai": "DUBAI",
+	"reykjavik": "REYKJAVIK",
+}
+
+const STAGE_PASSWORDS := {
+	"IRONFALL": { "zone_id": "newyork", "stage": 1, "city": "NEW YORK", "flame_id": "hellfire" },
+	"STEELBAY": { "zone_id": "tokyo", "stage": 2, "city": "TOKYO", "flame_id": "elder" },
+	"NEONASH": { "zone_id": "dubai", "stage": 3, "city": "DUBAI", "flame_id": "solar" },
+	"SUNSPIRE": { "zone_id": "reykjavik", "stage": 4, "city": "REYKJAVIK", "flame_id": "aurora" },
+}
+
+const UNLOCK_PASSWORD_BY_BEATEN := {
+	"london": { "code": "IRONFALL", "next_city": "NEW YORK" },
+	"newyork": { "code": "STEELBAY", "next_city": "TOKYO" },
+	"tokyo": { "code": "NEONASH", "next_city": "DUBAI" },
+	"dubai": { "code": "SUNSPIRE", "next_city": "REYKJAVIK" },
+}
 
 const PAR_TIMES := {
 	"london": { "gold": 105.0, "silver": 150.0, "bronze": 210.0 },
 	"newyork": { "gold": 115.0, "silver": 165.0, "bronze": 225.0 },
 	"tokyo": { "gold": 110.0, "silver": 160.0, "bronze": 220.0 },
+	"dubai": { "gold": 115.0, "silver": 165.0, "bronze": 225.0 },
+	"reykjavik": { "gold": 110.0, "silver": 160.0, "bronze": 220.0 },
 }
 
 const FLAME_SKINS := [
@@ -45,13 +71,22 @@ const FLAME_SKINS := [
 		"mid": Color(1.0, 0.76, 0.14),
 		"tip": Color(0.72, 0.32, 0.02),
 	},
+	{
+		"id": "aurora",
+		"name": "AURORA FLAME",
+		"req": 4,
+		"core": Color(0.80, 1.0, 0.94),
+		"mid": Color(0.14, 0.92, 0.62),
+		"tip": Color(0.06, 0.28, 0.48),
+	},
 ]
 
-var _scores: Dictionary = { "london": [], "newyork": [], "tokyo": [] }
-var _best_score: Dictionary = { "london": 0, "newyork": 0, "tokyo": 0 }
-var _best_stars: Dictionary = { "london": 0, "newyork": 0, "tokyo": 0 }
-var _best_combo: Dictionary = { "london": 0, "newyork": 0, "tokyo": 0 }
+var _scores: Dictionary = { "london": [], "newyork": [], "tokyo": [], "dubai": [], "reykjavik": [] }
+var _best_score: Dictionary = { "london": 0, "newyork": 0, "tokyo": 0, "dubai": 0, "reykjavik": 0 }
+var _best_stars: Dictionary = { "london": 0, "newyork": 0, "tokyo": 0, "dubai": 0, "reykjavik": 0 }
+var _best_combo: Dictionary = { "london": 0, "newyork": 0, "tokyo": 0, "dubai": 0, "reykjavik": 0 }
 var selected_flame: String = "classic"
+var password_stage_unlocked: int = 0
 
 func _init() -> void:
 	load_scores()
@@ -64,6 +99,31 @@ static func format_time(sec: float) -> String:
 	var mins := total_secs / 60
 	var secs := total_secs % 60
 	return "%02d:%02d.%d" % [mins, secs, tenths]
+
+static func get_next_zone(zone_id: String) -> String:
+	var idx := CITY_ORDER.find(zone_id)
+	if idx < 0 or idx >= CITY_ORDER.size() - 1:
+		return "london"
+	return CITY_ORDER[idx + 1]
+
+static func get_city_label(zone_id: String) -> String:
+	return String(CITY_LABELS.get(zone_id, "LONDON"))
+
+static func get_password_for_beating(zone_id: String) -> Dictionary:
+	return UNLOCK_PASSWORD_BY_BEATEN.get(zone_id, {})
+
+static func resolve_password(raw_code: String) -> Dictionary:
+	var cleaned := raw_code.strip_edges().to_upper().replace(" ", "").replace("-", "")
+	if STAGE_PASSWORDS.has(cleaned):
+		return STAGE_PASSWORDS[cleaned]
+	return {}
+
+func unlock_stage_via_password(stage_num: int, flame_id: String = "") -> void:
+	if stage_num > password_stage_unlocked:
+		password_stage_unlocked = mini(4, stage_num)
+	if flame_id != "":
+		selected_flame = flame_id
+	save_scores()
 
 func get_par(zone_id: String) -> Dictionary:
 	return PAR_TIMES.get(zone_id, PAR_TIMES["london"])
@@ -104,10 +164,30 @@ func get_best_combo(zone_id: String) -> int:
 
 func get_conquered_count() -> int:
 	var cnt := 0
-	for zid in ["london", "newyork", "tokyo"]:
+	for zid in CITY_ORDER:
 		if not (_scores.get(zid, []) as Array).is_empty():
 			cnt += 1
 	return cnt
+
+func get_effective_flame_tier() -> int:
+	return mini(4, maxi(get_conquered_count(), password_stage_unlocked))
+
+func is_grand_conqueror() -> bool:
+	return get_conquered_count() >= 5 or not (_scores.get("reykjavik", []) as Array).is_empty()
+
+func get_total_campaign_score() -> int:
+	var tot := 0
+	for zid in CITY_ORDER:
+		tot += int(_best_score.get(zid, 0))
+	return tot
+
+func get_total_campaign_time() -> float:
+	var tot := 0.0
+	for zid in CITY_ORDER:
+		var bt := get_best_time(zid)
+		if bt > 0.0:
+			tot += bt
+	return tot
 
 func get_flame_skin_info(skin_id: String = "") -> Dictionary:
 	var target := skin_id if skin_id != "" else selected_flame
@@ -117,10 +197,10 @@ func get_flame_skin_info(skin_id: String = "") -> Dictionary:
 	return FLAME_SKINS[0]
 
 func cycle_flame_skin() -> Dictionary:
-	var conquered := get_conquered_count()
+	var tier := get_effective_flame_tier()
 	var unlocked: Array = []
 	for s in FLAME_SKINS:
-		if conquered >= int(s["req"]):
+		if tier >= int(s["req"]):
 			unlocked.append(s)
 	if unlocked.is_empty():
 		return FLAME_SKINS[0]
@@ -135,7 +215,7 @@ func cycle_flame_skin() -> Dictionary:
 	return next_skin
 
 func record_run(zone_id: String, elapsed: float, score: int, max_combo: int) -> Dictionary:
-	var prev_conquered := get_conquered_count()
+	var prev_tier := get_effective_flame_tier()
 	var prev_best := get_best_time(zone_id)
 	var clean_t := snappedf(maxf(0.1, elapsed), 0.1)
 	var arr: Array = _scores.get(zone_id, [])
@@ -149,45 +229,56 @@ func record_run(zone_id: String, elapsed: float, score: int, max_combo: int) -> 
 	_best_stars[zone_id] = maxi(get_best_stars(zone_id), stars)
 	_best_score[zone_id] = maxi(get_best_score(zone_id), score)
 	_best_combo[zone_id] = maxi(get_best_combo(zone_id), max_combo)
+
+	# Beating a city also unlocks at least the next stage's flame tier
+	var city_idx := CITY_ORDER.find(zone_id)
+	if city_idx >= 0 and city_idx < 4:
+		password_stage_unlocked = maxi(password_stage_unlocked, city_idx + 1)
 	save_scores()
 
-	var new_conquered := get_conquered_count()
+	var new_tier := get_effective_flame_tier()
 	var unlocked_flame := ""
-	if new_conquered > prev_conquered:
+	if new_tier > prev_tier:
 		for s in FLAME_SKINS:
-			if int(s["req"]) == new_conquered:
+			if int(s["req"]) == new_tier:
 				unlocked_flame = s["name"]
+				selected_flame = s["id"]
+				save_scores()
 
 	var is_new_pb := (prev_best < 0.0) or (clean_t < prev_best)
+	var pw_info := get_password_for_beating(zone_id)
 	return {
 		"is_new_pb": is_new_pb,
 		"pb": float(arr[0]),
 		"stars": stars,
 		"medal": get_medal(zone_id, clean_t),
-		"conquered_count": new_conquered,
-		"all_conquered": new_conquered >= 3,
+		"conquered_count": get_conquered_count(),
+		"all_conquered": zone_id == "reykjavik" or get_conquered_count() >= 5,
 		"unlocked_flame": unlocked_flame,
+		"unlocked_password": String(pw_info.get("code", "")),
+		"unlocked_next_city": String(pw_info.get("next_city", "")),
 	}
 
 func load_scores() -> void:
 	var cfg := ConfigFile.new()
 	if cfg.load(SAVE_PATH) == OK:
-		for zid in ["london", "newyork", "tokyo"]:
-			var val = cfg.get_value("times", zid, [])
-			if val is Array:
-				_scores[zid] = _sanitize_array(val)
+		for zid in CITY_ORDER:
+			var arr = cfg.get_value("times", zid, [])
+			if arr is Array:
+				_scores[zid] = _sanitize_array(arr)
 			_best_score[zid] = int(cfg.get_value("best_score", zid, 0))
 			_best_stars[zid] = int(cfg.get_value("best_stars", zid, 0))
 			_best_combo[zid] = int(cfg.get_value("best_combo", zid, 0))
 		selected_flame = String(cfg.get_value("prefs", "flame", "classic"))
+		password_stage_unlocked = int(cfg.get_value("prefs", "pw_stage", 0))
 
 	if OS.has_feature("web"):
-		var raw = JavaScriptBridge.eval("try { window.localStorage.getItem('" + LS_KEY + "') || window.localStorage.getItem('" + LEGACY_LS_KEY + "') || '' } catch(e) { '' }")
+		var raw = JavaScriptBridge.eval("try { window.localStorage.getItem('" + LS_KEY + "') || window.localStorage.getItem('" + LEGACY_LS_KEY + "') || ''; } catch(e) { ''; }")
 		if raw is String and raw.length() > 2:
 			var parsed = JSON.parse_string(raw)
 			if parsed is Dictionary:
-				var t_src: Dictionary = parsed.get("times", parsed) if parsed.has("times") else parsed
-				for zid in ["london", "newyork", "tokyo"]:
+				var t_src: Dictionary = parsed.get("times", parsed)
+				for zid in CITY_ORDER:
 					if t_src.has(zid) and t_src[zid] is Array:
 						var merged: Array = _scores[zid].duplicate()
 						for v in t_src[zid]:
@@ -206,15 +297,18 @@ func load_scores() -> void:
 						_best_combo[zid] = maxi(_best_combo[zid], int(parsed["best_combo"].get(zid, 0)))
 				if parsed.has("flame") and parsed["flame"] is String:
 					selected_flame = parsed["flame"]
+				if parsed.has("pw_stage"):
+					password_stage_unlocked = maxi(password_stage_unlocked, int(parsed["pw_stage"]))
 
 func save_scores() -> void:
 	var cfg := ConfigFile.new()
-	for zid in ["london", "newyork", "tokyo"]:
+	for zid in CITY_ORDER:
 		cfg.set_value("times", zid, _scores[zid])
 		cfg.set_value("best_score", zid, _best_score[zid])
 		cfg.set_value("best_stars", zid, _best_stars[zid])
 		cfg.set_value("best_combo", zid, _best_combo[zid])
 	cfg.set_value("prefs", "flame", selected_flame)
+	cfg.set_value("prefs", "pw_stage", password_stage_unlocked)
 	cfg.save(SAVE_PATH)
 
 	if OS.has_feature("web"):
@@ -224,8 +318,9 @@ func save_scores() -> void:
 			"best_stars": _best_stars,
 			"best_combo": _best_combo,
 			"flame": selected_flame,
+			"pw_stage": password_stage_unlocked,
 		}
-		var json_str := JSON.stringify(payload).replace("'", "\\'")
+		var json_str := JSON.stringify(payload).replace("'", "\'")
 		JavaScriptBridge.eval("try { window.localStorage.setItem('" + LS_KEY + "', '" + json_str + "'); } catch(e) {}")
 
 func _sanitize_array(arr: Array) -> Array:

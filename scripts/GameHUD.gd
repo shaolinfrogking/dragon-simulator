@@ -73,6 +73,8 @@ var _victory_btn_row: HBoxContainer
 var _victory_art: TextureRect
 var _victory_stars_lbl: Label
 var _victory_unlock_lbl: Label
+var _victory_pw_panel: PanelContainer
+var _victory_pw_lbl: Label
 var _victory_body_box: BoxContainer
 var _victory_textures: Dictionary = {}
 
@@ -143,7 +145,7 @@ func _build_hud() -> void:
 	top_row.add_child(_timer_lbl)
 
 	_stats_lbl = Label.new()
-	_stats_lbl.text = "BURNING 0  •  DESTROYED 0%"
+	_stats_lbl.text = "BURNING 0  |  DESTROYED 0%"
 	_stats_lbl.add_theme_font_size_override("font_size", 13)
 	_stats_lbl.add_theme_color_override("font_color", Color(1.0, 0.68, 0.36))
 	zv.add_child(_stats_lbl)
@@ -240,7 +242,7 @@ func _build_hud() -> void:
 
 	# Desktop controls hint line
 	_hints_lbl = Label.new()
-	_hints_lbl.text = "Mouse / WASD Steer  •  Space Flap  •  Shift Boost  •  Click / F Fire  •  R Roar  •  1/2/3 Cities"
+	_hints_lbl.text = "Mouse / WASD Steer  |  Space Flap  |  Shift Boost  |  Click / F Fire  |  R Roar  |  1-5 Cities"
 	_hints_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_hints_lbl.add_theme_font_size_override("font_size", 12)
 	_hints_lbl.add_theme_color_override("font_color", Color(0.84, 0.88, 0.94, 0.78))
@@ -268,7 +270,7 @@ func _build_hud() -> void:
 	_root.add_child(_combo_panel)
 
 	_combo_lbl = Label.new()
-	_combo_lbl.text = "x2 COMBO  •  1,250 PTS"
+	_combo_lbl.text = "x2 COMBO  |  1,250 PTS"
 	_combo_lbl.add_theme_font_size_override("font_size", 14)
 	_combo_lbl.add_theme_color_override("font_color", Color(1.0, 0.88, 0.42))
 	_combo_panel.add_child(_combo_lbl)
@@ -281,7 +283,7 @@ func _build_hud() -> void:
 	_root.add_child(_compass_panel)
 
 	_compass_lbl = Label.new()
-	_compass_lbl.text = "AHEAD  4 LEFT  •  180 m"
+	_compass_lbl.text = "AHEAD  4 LEFT  |  180 m"
 	_compass_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_compass_lbl.add_theme_font_size_override("font_size", 15)
 	_compass_lbl.add_theme_color_override("font_color", Color(1.0, 0.84, 0.50))
@@ -379,6 +381,8 @@ func _build_victory_overlay() -> void:
 		"london": load("res://assets/art/victory_london.jpg"),
 		"newyork": load("res://assets/art/victory_newyork.jpg"),
 		"tokyo": load("res://assets/art/victory_tokyo.jpg"),
+		"dubai": load("res://assets/art/victory_dubai.jpg"),
+		"reykjavik": load("res://assets/art/victory_reykjavik.jpg"),
 	}
 
 	_victory_overlay = Control.new()
@@ -466,7 +470,7 @@ func _build_victory_overlay() -> void:
 
 	_victory_stats = Label.new()
 	_victory_stats.text = "GOLD MEDAL
-Score 24,500  •  Max Combo x8
+Score 24,500  |  Max Combo x8
 Personal Best 01:24.6"
 	_victory_stats.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_victory_stats.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -482,6 +486,19 @@ Personal Best 01:24.6"
 	_victory_unlock_lbl.add_theme_color_override("font_color", Color(0.54, 0.88, 1.0))
 	_victory_unlock_lbl.visible = false
 	stats_v.add_child(_victory_unlock_lbl)
+
+	_victory_pw_panel = PanelContainer.new()
+	_victory_pw_panel.add_theme_stylebox_override("panel", _style_box(Color(0.14, 0.10, 0.04, 0.96), Color(1.0, 0.80, 0.28, 0.95), 10, 14, 8))
+	_victory_pw_panel.visible = false
+	stats_v.add_child(_victory_pw_panel)
+
+	_victory_pw_lbl = Label.new()
+	_victory_pw_lbl.text = "STAGE PASSWORD: IRONFALL"
+	_victory_pw_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_victory_pw_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_victory_pw_lbl.add_theme_font_size_override("font_size", 16)
+	_victory_pw_lbl.add_theme_color_override("font_color", Color(1.0, 0.92, 0.56))
+	_victory_pw_panel.add_child(_victory_pw_lbl)
 
 	_victory_btn_row = HBoxContainer.new()
 	_victory_btn_row.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -513,7 +530,7 @@ Personal Best 01:24.6"
 	_victory_btn_row.add_child(_victory_again_btn)
 
 	_victory_menu_btn = Button.new()
-	_victory_menu_btn.text = "CITY SELECT"
+	_victory_menu_btn.text = "MAIN MENU"
 	_victory_menu_btn.custom_minimum_size = Vector2(146, 48)
 	_victory_menu_btn.add_theme_font_size_override("font_size", 16)
 	_victory_menu_btn.add_theme_color_override("font_color", Color(1.0, 0.90, 0.54))
@@ -555,7 +572,7 @@ func _build_scoreboard_overlay() -> void:
 	_score_panel.add_child(sv)
 
 	var hdr := Label.new()
-	hdr.text = "FASTEST CITY WIPEOUTS — BEST TIMES"
+	hdr.text = "FASTEST CITY WIPEOUTS - BEST TIMES"
 	hdr.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hdr.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hdr.add_theme_font_size_override("font_size", 26)
@@ -571,6 +588,8 @@ func _build_scoreboard_overlay() -> void:
 		{ "id": "london", "name": "LONDON", "col": Color(0.94, 0.68, 0.34) },
 		{ "id": "newyork", "name": "NEW YORK", "col": Color(0.46, 0.78, 0.98) },
 		{ "id": "tokyo", "name": "TOKYO", "col": Color(0.96, 0.42, 0.66) },
+		{ "id": "dubai", "name": "DUBAI", "col": Color(1.0, 0.78, 0.32) },
+		{ "id": "reykjavik", "name": "REYKJAVIK", "col": Color(0.32, 0.94, 0.74) },
 	]
 	for c in cities:
 		var cp := PanelContainer.new()
@@ -608,7 +627,7 @@ func _build_scoreboard_overlay() -> void:
 	sv.add_child(close_btn)
 
 func show_scoreboard(sb: ScoreboardManager) -> void:
-	for zid in ["london", "newyork", "tokyo"]:
+	for zid in ScoreboardManager.CITY_ORDER:
 		var times: Array = sb.get_times(zid)
 		var par: Dictionary = sb.get_par(zid)
 		var lines := PackedStringArray()
@@ -632,7 +651,7 @@ func show_scoreboard(sb: ScoreboardManager) -> void:
 func hide_scoreboard() -> void:
 	_score_overlay.visible = false
 
-func show_victory(zone_id: String, title_text: String, time_text: String, stats_text: String, stars: int, record_banner: String, unlock_text: String) -> void:
+func show_victory(zone_id: String, title_text: String, time_text: String, stats_text: String, stars: int, record_banner: String, unlock_text: String, password_text: String = "") -> void:
 	if _victory_textures.has(zone_id) and _victory_textures[zone_id]:
 		_victory_art.texture = _victory_textures[zone_id]
 	_victory_title.text = title_text
@@ -643,13 +662,21 @@ func show_victory(zone_id: String, title_text: String, time_text: String, stats_
 	_victory_record_lbl.visible = record_banner != ""
 	_victory_unlock_lbl.text = unlock_text
 	_victory_unlock_lbl.visible = unlock_text != ""
+	if _victory_pw_panel and _victory_pw_lbl:
+		_victory_pw_lbl.text = password_text
+		_victory_pw_panel.visible = password_text != ""
 	if _victory_next_btn:
-		if zone_id == "london":
-			_victory_next_btn.text = "NEXT  NEW YORK"
-		elif zone_id == "newyork":
-			_victory_next_btn.text = "NEXT  TOKYO"
-		else:
-			_victory_next_btn.text = "FLY TO LONDON"
+		match zone_id:
+			"london":
+				_victory_next_btn.text = "NEXT CITY: NEW YORK"
+			"newyork":
+				_victory_next_btn.text = "NEXT CITY: TOKYO"
+			"tokyo":
+				_victory_next_btn.text = "NEXT CITY: DUBAI"
+			"dubai":
+				_victory_next_btn.text = "NEXT CITY: REYKJAVIK"
+			_:
+				_victory_next_btn.text = "REPLAY FROM LONDON"
 	_victory_overlay.visible = true
 	_apply_responsive_layout()
 
@@ -657,7 +684,7 @@ func set_combo_stats(combo: int, score: int) -> void:
 	if combo >= 2 or score > 0:
 		_combo_panel.visible = true
 		if combo >= 2:
-			_combo_lbl.text = "x%d COMBO  •  %d PTS" % [combo, score]
+			_combo_lbl.text = "x%d COMBO  |  %d PTS" % [combo, score]
 			_combo_lbl.add_theme_color_override("font_color", Color(1.0, 0.88, 0.34))
 		else:
 			_combo_lbl.text = "%d PTS" % score
@@ -681,7 +708,7 @@ func _apply_responsive_layout() -> void:
 		return
 	var is_portrait := vp.y > vp.x
 	var is_narrow := is_portrait or vp.x < 900.0
-	# In portrait with canvas_items+expand, logical vp is ~1600x3200 — scale UI up by p_scale so it's big & thumb-friendly on phones!
+	# In portrait with canvas_items+expand, logical vp is ~1600x3200 - scale UI up by p_scale so it's big & thumb-friendly on phones!
 	var p_scale := clampf(vp.y / 1200.0, 1.35, 2.35) if is_portrait else 1.0
 	var pad := 24.0 * p_scale if is_portrait else 18.0
 	var top_safe := 28.0 * p_scale if is_portrait else 14.0
@@ -798,10 +825,12 @@ func _apply_responsive_layout() -> void:
 	_victory_stats.add_theme_font_size_override("font_size", int(round((13.0 if is_short_land else 15.0) * p_scale)))
 	_victory_record_lbl.add_theme_font_size_override("font_size", int(round((13.0 if is_short_land else 15.0) * p_scale)))
 	_victory_unlock_lbl.add_theme_font_size_override("font_size", int(round((13.0 if is_short_land else 15.0) * p_scale)))
+	if _victory_pw_lbl:
+		_victory_pw_lbl.add_theme_font_size_override("font_size", int(round((13.0 if is_short_land else 15.0) * p_scale)))
 	var vb_h := int(round((40.0 if is_short_land else 48.0) * p_scale))
 	var vb_fs := int(round((14.0 if is_short_land else 16.0) * p_scale))
 	if _victory_next_btn:
-		_victory_next_btn.custom_minimum_size = Vector2(int(round(176.0 * p_scale)), vb_h)
+		_victory_next_btn.custom_minimum_size = Vector2(int(round(224.0 * p_scale)), vb_h)
 		_victory_next_btn.add_theme_font_size_override("font_size", vb_fs)
 	if _victory_again_btn:
 		_victory_again_btn.custom_minimum_size = Vector2(int(round(134.0 * p_scale)), vb_h)
@@ -867,7 +896,7 @@ func _update_stick(p: Vector2) -> void:
 func set_zone_stats(zone_name: String, burning: int, destroyed_pct: int, elapsed: float) -> void:
 	_zone_lbl.text = zone_name.to_upper()
 	_timer_lbl.text = ScoreboardManager.format_time(elapsed)
-	_stats_lbl.text = "BURNING %d  •  DESTROYED %d%%" % [burning, destroyed_pct]
+	_stats_lbl.text = "BURNING %d  |  DESTROYED %d%%" % [burning, destroyed_pct]
 	var max_w := _destroy_bar_bg.size.x if _destroy_bar_bg.size.x > 10.0 else _destroy_bar_bg.custom_minimum_size.x
 	_destroy_bar_fill.size = Vector2(max_w * clampf(float(destroyed_pct) / 100.0, 0.0, 1.0), _destroy_bar_bg.custom_minimum_size.y)
 

@@ -2,6 +2,7 @@ class_name MainMenuUI
 extends CanvasLayer
 
 signal zone_selected(zone_id: String)
+signal password_submitted(code: String)
 signal scoreboard_requested()
 signal landscape_requested()
 signal flame_cycled()
@@ -11,48 +12,51 @@ var _scroll: ScrollContainer
 var _vbox: VBoxContainer
 var _title: Label
 var _subtitle: Label
-var _cards_container: BoxContainer
-var _cards: Array = []
-var _pb_labels: Dictionary = {}
-var _star_labels: Dictionary = {}
-var _flame_btn: Button
 var _conqueror_lbl: Label
-var _footer_row: HBoxContainer
+var _hero_panel: PanelContainer
+var _route_lbl: Label
+var _play_btn: Button
+var _sub_play_lbl: Label
+var _pw_panel: PanelContainer
+var _pw_hdr: Label
+var _pw_input: LineEdit
+var _pw_go_btn: Button
+var _pw_status_lbl: Label
+var _footer_row: BoxContainer
+var _best_btn: Button
+var _flame_btn: Button
+var _land_btn: Button
 var _hint_lbl: Label
 var _is_portrait: bool = false
-
-const ZONES := [
-	{
-		"id": "london",
-		"country": "ENGLAND",
-		"city": "LONDON",
-		"desc": "Misty sunset over the River Thames.
-Big Ben, London Eye, Tower Bridge & The Shard.",
-		"accent": Color(0.94, 0.68, 0.34),
-	},
-	{
-		"id": "newyork",
-		"country": "AMERICA",
-		"city": "NEW YORK",
-		"desc": "Moody twilight over Manhattan.
-Statue of Liberty, One WTC, Empire State & Brooklyn Bridge.",
-		"accent": Color(0.46, 0.78, 0.98),
-	},
-	{
-		"id": "tokyo",
-		"country": "JAPAN",
-		"city": "TOKYO",
-		"desc": "Electric neon dusk beneath Mount Fuji.
-Tokyo Tower, Skytree, Senso-ji & Rainbow Bridge.",
-		"accent": Color(0.96, 0.42, 0.66),
-	},
-]
 
 func _ready() -> void:
 	layer = 20
 	_build_ui()
 	get_viewport().size_changed.connect(_apply_responsive_layout)
 	_apply_responsive_layout()
+
+func set_open(open: bool) -> void:
+	visible = open
+	if open and _pw_status_lbl:
+		_pw_status_lbl.text = ""
+		_pw_status_lbl.visible = false
+
+func is_password_focused() -> bool:
+	return _pw_input != null and _pw_input.has_focus()
+
+func show_password_error(msg: String) -> void:
+	if _pw_status_lbl:
+		_pw_status_lbl.text = msg
+		_pw_status_lbl.add_theme_color_override("font_color", Color(1.0, 0.42, 0.28))
+		_pw_status_lbl.visible = true
+
+func clear_password_input() -> void:
+	if _pw_input:
+		_pw_input.text = ""
+		_pw_input.release_focus()
+	if _pw_status_lbl:
+		_pw_status_lbl.text = ""
+		_pw_status_lbl.visible = false
 
 func _make_panel_style(bg: Color, border: Color, radius: int = 12, pad_x: int = 18, pad_y: int = 14) -> StyleBoxFlat:
 	var sb := StyleBoxFlat.new()
@@ -73,7 +77,7 @@ func _build_ui() -> void:
 
 	var dim := ColorRect.new()
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
-	dim.color = Color(0.03, 0.04, 0.08, 0.60)
+	dim.color = Color(0.03, 0.035, 0.07, 0.62)
 	_root_ctrl.add_child(dim)
 
 	_scroll = ScrollContainer.new()
@@ -94,55 +98,156 @@ func _build_ui() -> void:
 	_title = Label.new()
 	_title.text = "DRAGON SIMULATOR"
 	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_title.add_theme_font_size_override("font_size", 52)
-	_title.add_theme_color_override("font_color", Color(0.98, 0.90, 0.74))
-	_title.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.85))
+	_title.add_theme_font_size_override("font_size", 54)
+	_title.add_theme_color_override("font_color", Color(0.98, 0.90, 0.72))
+	_title.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.88))
 	_title.add_theme_constant_override("shadow_offset_y", 4)
 	_vbox.add_child(_title)
 
-	_subtitle = Label.new()
-	_subtitle.text = "CITY BURNER  •  FASTEST WIPEOUT CHALLENGE"
-
 	_conqueror_lbl = Label.new()
-	_conqueror_lbl.text = "GRAND CONQUEROR — ALL 3 CITIES BURNED"
+	_conqueror_lbl.text = "GRAND CONQUEROR - ALL 5 ICONIC CITIES BURNED"
 	_conqueror_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_conqueror_lbl.add_theme_font_size_override("font_size", 16)
 	_conqueror_lbl.add_theme_color_override("font_color", Color(1.0, 0.86, 0.30))
 	_conqueror_lbl.visible = false
 	_vbox.add_child(_conqueror_lbl)
+
+	_subtitle = Label.new()
+	_subtitle.text = "FIVE ICONIC CITIES  |  CAMPAIGN WIPEOUT CHALLENGE"
 	_subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_subtitle.add_theme_font_size_override("font_size", 17)
-	_subtitle.add_theme_color_override("font_color", Color(0.96, 0.78, 0.50))
+	_subtitle.add_theme_color_override("font_color", Color(0.96, 0.78, 0.48))
 	_vbox.add_child(_subtitle)
 
-	_cards_container = BoxContainer.new()
-	_cards_container.alignment = BoxContainer.ALIGNMENT_CENTER
-	_cards_container.add_theme_constant_override("separation", 18)
-	_vbox.add_child(_cards_container)
+	# --- Hero Straight-Through Campaign Card ---
+	_hero_panel = PanelContainer.new()
+	_hero_panel.custom_minimum_size = Vector2(620, 175)
+	_hero_panel.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_hero_panel.add_theme_stylebox_override("panel", _make_panel_style(Color(0.06, 0.07, 0.12, 0.92), Color(0.96, 0.68, 0.24, 0.95), 16, 26, 20))
+	_vbox.add_child(_hero_panel)
 
-	for z in ZONES:
-		var card := _build_city_card(z)
-		_cards.append(card)
-		_cards_container.add_child(card)
+	var hv := VBoxContainer.new()
+	hv.alignment = BoxContainer.ALIGNMENT_CENTER
+	hv.add_theme_constant_override("separation", 12)
+	_hero_panel.add_child(hv)
 
-	_footer_row = HBoxContainer.new()
+	_route_lbl = Label.new()
+	_route_lbl.text = "1. LONDON  >  2. NEW YORK  >  3. TOKYO  >  4. DUBAI  >  5. REYKJAVIK"
+	_route_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_route_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_route_lbl.add_theme_font_size_override("font_size", 15)
+	_route_lbl.add_theme_color_override("font_color", Color(0.88, 0.84, 0.76))
+	hv.add_child(_route_lbl)
+
+	_play_btn = Button.new()
+	_play_btn.text = "PLAY"
+	_play_btn.custom_minimum_size = Vector2(360, 62)
+	_play_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_play_btn.add_theme_font_size_override("font_size", 28)
+	_play_btn.add_theme_color_override("font_color", Color(1.0, 0.98, 0.92))
+	_play_btn.add_theme_stylebox_override("normal", _make_panel_style(Color(0.82, 0.30, 0.06, 0.98), Color(1.0, 0.82, 0.36), 14, 24, 10))
+	_play_btn.add_theme_stylebox_override("hover", _make_panel_style(Color(0.96, 0.42, 0.10, 1.0), Color(1.0, 0.94, 0.64), 14, 24, 10))
+	_play_btn.add_theme_stylebox_override("pressed", _make_panel_style(Color(0.64, 0.22, 0.04, 1.0), Color(1.0, 0.78, 0.30), 14, 24, 10))
+	_play_btn.pressed.connect(func():
+		clear_password_input()
+		zone_selected.emit("london")
+	)
+	hv.add_child(_play_btn)
+
+	_sub_play_lbl = Label.new()
+	_sub_play_lbl.text = "Start in City 1 (London) and burn all 5 cities back to back"
+	_sub_play_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_sub_play_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_sub_play_lbl.add_theme_font_size_override("font_size", 13)
+	_sub_play_lbl.add_theme_color_override("font_color", Color(0.76, 0.80, 0.86))
+	hv.add_child(_sub_play_lbl)
+
+	# --- Compact Retro Password Panel ---
+	_pw_panel = PanelContainer.new()
+	_pw_panel.custom_minimum_size = Vector2(480, 84)
+	_pw_panel.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_pw_panel.add_theme_stylebox_override("panel", _make_panel_style(Color(0.06, 0.07, 0.11, 0.90), Color(0.76, 0.58, 0.24, 0.85), 14, 18, 12))
+	_vbox.add_child(_pw_panel)
+
+	var pw_v := VBoxContainer.new()
+	pw_v.alignment = BoxContainer.ALIGNMENT_CENTER
+	pw_v.add_theme_constant_override("separation", 6)
+	_pw_panel.add_child(pw_v)
+
+	var pw_row := HBoxContainer.new()
+	pw_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	pw_row.add_theme_constant_override("separation", 10)
+	pw_v.add_child(pw_row)
+
+	_pw_hdr = Label.new()
+	_pw_hdr.text = "PASSWORD"
+	_pw_hdr.add_theme_font_size_override("font_size", 15)
+	_pw_hdr.add_theme_color_override("font_color", Color(1.0, 0.86, 0.44))
+	pw_row.add_child(_pw_hdr)
+
+	_pw_input = LineEdit.new()
+	_pw_input.placeholder_text = "ENTER CODE"
+	_pw_input.max_length = 14
+	_pw_input.custom_minimum_size = Vector2(210, 42)
+	_pw_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_pw_input.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_pw_input.add_theme_font_size_override("font_size", 17)
+	_pw_input.add_theme_color_override("font_color", Color(1.0, 0.96, 0.84))
+	_pw_input.add_theme_color_override("font_placeholder_color", Color(0.54, 0.56, 0.62))
+	_pw_input.add_theme_stylebox_override("normal", _make_panel_style(Color(0.03, 0.04, 0.07, 0.96), Color(0.56, 0.44, 0.22), 8, 10, 6))
+	_pw_input.add_theme_stylebox_override("focus", _make_panel_style(Color(0.05, 0.06, 0.10, 1.0), Color(1.0, 0.82, 0.36), 8, 10, 6))
+	_pw_input.text_changed.connect(func(new_txt: String):
+		var up := new_txt.to_upper()
+		if up != new_txt:
+			var cp := _pw_input.caret_column
+			_pw_input.text = up
+			_pw_input.caret_column = cp
+		if _pw_status_lbl and _pw_status_lbl.visible:
+			_pw_status_lbl.visible = false
+	)
+	_pw_input.text_submitted.connect(func(txt: String):
+		_submit_password(txt)
+	)
+	pw_row.add_child(_pw_input)
+
+	_pw_go_btn = Button.new()
+	_pw_go_btn.text = "GO"
+	_pw_go_btn.custom_minimum_size = Vector2(76, 42)
+	_pw_go_btn.add_theme_font_size_override("font_size", 16)
+	_pw_go_btn.add_theme_color_override("font_color", Color(1.0, 0.96, 0.86))
+	_pw_go_btn.add_theme_stylebox_override("normal", _make_panel_style(Color(0.24, 0.17, 0.06, 0.96), Color(0.98, 0.76, 0.28), 8, 12, 6))
+	_pw_go_btn.add_theme_stylebox_override("hover", _make_panel_style(Color(0.38, 0.26, 0.09, 1.0), Color(1.0, 0.90, 0.48), 8, 12, 6))
+	_pw_go_btn.pressed.connect(func():
+		_submit_password(_pw_input.text)
+	)
+	pw_row.add_child(_pw_go_btn)
+
+	_pw_status_lbl = Label.new()
+	_pw_status_lbl.text = ""
+	_pw_status_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_pw_status_lbl.add_theme_font_size_override("font_size", 13)
+	_pw_status_lbl.visible = false
+	pw_v.add_child(_pw_status_lbl)
+
+	# --- Footer Utility Row ---
+	_footer_row = BoxContainer.new()
 	_footer_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	_footer_row.add_theme_constant_override("separation", 14)
+	_footer_row.add_theme_constant_override("separation", 12)
 	_vbox.add_child(_footer_row)
 
-	var best_btn := Button.new()
-	best_btn.text = "BEST TIMES"
-	best_btn.custom_minimum_size = Vector2(160, 44)
-	best_btn.add_theme_font_size_override("font_size", 15)
-	best_btn.add_theme_color_override("font_color", Color(1.0, 0.90, 0.54))
-	best_btn.add_theme_stylebox_override("normal", _make_panel_style(Color(0.14, 0.11, 0.06, 0.90), Color(0.96, 0.72, 0.24), 10, 14, 8))
-	best_btn.add_theme_stylebox_override("hover", _make_panel_style(Color(0.22, 0.17, 0.08, 0.95), Color(1.0, 0.84, 0.40), 10, 14, 8))
-	best_btn.pressed.connect(func(): scoreboard_requested.emit())
-	_footer_row.add_child(best_btn)
+	_best_btn = Button.new()
+	_best_btn.text = "BEST TIMES"
+	_best_btn.custom_minimum_size = Vector2(150, 44)
+	_best_btn.add_theme_font_size_override("font_size", 15)
+	_best_btn.add_theme_color_override("font_color", Color(1.0, 0.90, 0.54))
+	_best_btn.add_theme_stylebox_override("normal", _make_panel_style(Color(0.14, 0.11, 0.06, 0.90), Color(0.96, 0.72, 0.24), 10, 14, 8))
+	_best_btn.add_theme_stylebox_override("hover", _make_panel_style(Color(0.22, 0.17, 0.08, 0.95), Color(1.0, 0.84, 0.40), 10, 14, 8))
+	_best_btn.pressed.connect(func(): scoreboard_requested.emit())
+	_footer_row.add_child(_best_btn)
 
 	_flame_btn = Button.new()
-	_flame_btn.text = "FLAME: DRAGON FIRE"
-	_flame_btn.custom_minimum_size = Vector2(200, 44)
+	_flame_btn.text = "FLAME  DRAGON FIRE (0/4)"
+	_flame_btn.custom_minimum_size = Vector2(235, 44)
 	_flame_btn.add_theme_font_size_override("font_size", 14)
 	_flame_btn.add_theme_color_override("font_color", Color(1.0, 0.88, 0.72))
 	_flame_btn.add_theme_stylebox_override("normal", _make_panel_style(Color(0.20, 0.08, 0.04, 0.92), Color(1.0, 0.50, 0.16), 10, 14, 8))
@@ -150,126 +255,89 @@ func _build_ui() -> void:
 	_flame_btn.pressed.connect(func(): flame_cycled.emit())
 	_footer_row.add_child(_flame_btn)
 
-	var land_btn := Button.new()
-	land_btn.text = "FULLSCREEN / LANDSCAPE"
-	land_btn.custom_minimum_size = Vector2(210, 44)
-	land_btn.add_theme_font_size_override("font_size", 14)
-	land_btn.add_theme_color_override("font_color", Color(0.86, 0.94, 1.0))
-	land_btn.add_theme_stylebox_override("normal", _make_panel_style(Color(0.08, 0.14, 0.22, 0.90), Color(0.45, 0.76, 0.98), 10, 14, 8))
-	land_btn.add_theme_stylebox_override("hover", _make_panel_style(Color(0.12, 0.22, 0.34, 0.95), Color(0.65, 0.88, 1.0), 10, 14, 8))
-	land_btn.pressed.connect(func(): landscape_requested.emit())
-	_footer_row.add_child(land_btn)
+	_land_btn = Button.new()
+	_land_btn.text = "FULLSCREEN / LANDSCAPE"
+	_land_btn.custom_minimum_size = Vector2(205, 44)
+	_land_btn.add_theme_font_size_override("font_size", 14)
+	_land_btn.add_theme_color_override("font_color", Color(0.86, 0.94, 1.0))
+	_land_btn.add_theme_stylebox_override("normal", _make_panel_style(Color(0.08, 0.14, 0.22, 0.90), Color(0.45, 0.76, 0.98), 10, 14, 8))
+	_land_btn.add_theme_stylebox_override("hover", _make_panel_style(Color(0.12, 0.22, 0.34, 0.95), Color(0.65, 0.88, 1.0), 10, 14, 8))
+	_land_btn.pressed.connect(func(): landscape_requested.emit())
+	_footer_row.add_child(_land_btn)
 
 	_hint_lbl = Label.new()
-	_hint_lbl.text = "Touch: Thumbstick + FIRE / FLAP / BOOST / ROAR  •  Desktop: Mouse/WASD + F Fire + R Roar"
+	_hint_lbl.text = "Touch: Thumbstick + FIRE / FLAP / BOOST / ROAR  |  Desktop: Mouse/WASD + F Fire + R Roar"
 	_hint_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_hint_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_hint_lbl.add_theme_font_size_override("font_size", 13)
 	_hint_lbl.add_theme_color_override("font_color", Color(0.70, 0.76, 0.84))
 	_vbox.add_child(_hint_lbl)
 
-func _build_city_card(z: Dictionary) -> PanelContainer:
-	var card := PanelContainer.new()
-	card.custom_minimum_size = Vector2(300, 224)
-	card.add_theme_stylebox_override("panel", _make_panel_style(Color(0.06, 0.08, 0.13, 0.90), z["accent"], 14))
-
-	var cv := VBoxContainer.new()
-	cv.add_theme_constant_override("separation", 8)
-	card.add_child(cv)
-
-	var top_row := HBoxContainer.new()
-	cv.add_child(top_row)
-
-	var c_lbl := Label.new()
-	c_lbl.text = z["country"]
-	c_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	c_lbl.add_theme_font_size_override("font_size", 13)
-	c_lbl.add_theme_color_override("font_color", z["accent"])
-	top_row.add_child(c_lbl)
-
-	var pb_lbl := Label.new()
-	pb_lbl.text = "PB --:--.-"
-	pb_lbl.add_theme_font_size_override("font_size", 13)
-	pb_lbl.add_theme_color_override("font_color", Color(1.0, 0.86, 0.44))
-	top_row.add_child(pb_lbl)
-	_pb_labels[z["id"]] = pb_lbl
-
-	var star_lbl := Label.new()
-	star_lbl.text = "UNCONQUERED"
-	star_lbl.add_theme_font_size_override("font_size", 16)
-	star_lbl.add_theme_color_override("font_color", Color(1.0, 0.84, 0.28))
-	cv.add_child(star_lbl)
-	_star_labels[z["id"]] = star_lbl
-
-	var city_lbl := Label.new()
-	city_lbl.text = z["city"]
-	city_lbl.add_theme_font_size_override("font_size", 30)
-	city_lbl.add_theme_color_override("font_color", Color(0.98, 0.98, 1.0))
-	cv.add_child(city_lbl)
-
-	var d_lbl := Label.new()
-	d_lbl.text = z["desc"]
-	d_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	d_lbl.add_theme_font_size_override("font_size", 13)
-	d_lbl.add_theme_color_override("font_color", Color(0.78, 0.82, 0.88))
-	d_lbl.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	cv.add_child(d_lbl)
-
-	var btn := Button.new()
-	btn.text = "BURN THIS CITY"
-	btn.custom_minimum_size = Vector2(0, 44)
-	btn.add_theme_font_size_override("font_size", 16)
-	btn.add_theme_color_override("font_color", Color(1.0, 1.0, 1.0))
-	btn.add_theme_stylebox_override("normal", _make_panel_style(Color(z["accent"].r * 0.34, z["accent"].g * 0.34, z["accent"].b * 0.34, 0.95), z["accent"], 10, 12, 8))
-	btn.add_theme_stylebox_override("hover", _make_panel_style(Color(z["accent"].r * 0.56, z["accent"].g * 0.56, z["accent"].b * 0.56, 1.0), Color(1, 1, 1, 0.95), 10, 12, 8))
-	var zid: String = z["id"]
-	btn.pressed.connect(func(): zone_selected.emit(zid))
-	cv.add_child(btn)
-	return card
+func _submit_password(raw: String) -> void:
+	var code := raw.strip_edges().to_upper()
+	if code == "":
+		show_password_error("ENTER A STAGE PASSWORD")
+		return
+	password_submitted.emit(code)
 
 func refresh_pbs(sb: ScoreboardManager) -> void:
-	for zid in _pb_labels.keys():
-		var best := sb.get_best_time(zid)
-		var bscore := sb.get_best_score(zid)
-		var stars := sb.get_best_stars(zid)
-		var lbl: Label = _pb_labels[zid]
-		if best > 0.0:
-			lbl.text = "PB %s  •  %d PTS" % [ScoreboardManager.format_time(best), bscore]
-		else:
-			lbl.text = "NO PB YET"
-		if _star_labels.has(zid):
-			var sl: Label = _star_labels[zid]
-			sl.text = ("%d / 3 STARS" % stars) if stars > 0 else "UNCONQUERED"
-			sl.add_theme_color_override("font_color", Color(1.0, 0.86, 0.28) if stars > 0 else Color(0.45, 0.48, 0.56))
+	var parts := PackedStringArray()
+	for i in ScoreboardManager.CITY_ORDER.size():
+		var zid: String = ScoreboardManager.CITY_ORDER[i]
+		var cname := ScoreboardManager.get_city_label(zid)
+		var done := sb.get_best_time(zid) > 0.0
+		parts.append("%d. %s%s" % [i + 1, cname, " [OK]" if done else ""])
+	if _route_lbl:
+		_route_lbl.text = "  >  ".join(parts)
 	if _conqueror_lbl:
-		_conqueror_lbl.visible = sb.get_conquered_count() >= 3
+		_conqueror_lbl.visible = sb.is_grand_conqueror()
 	if _flame_btn:
 		var skin := sb.get_flame_skin_info()
-		var conq := sb.get_conquered_count()
-		_flame_btn.text = "FLAME  %s (%d/3)" % [skin["name"], mini(conq, 3)]
+		var tier := sb.get_effective_flame_tier()
+		_flame_btn.text = "FLAME  %s (%d/4)" % [skin["name"], tier]
 
 func _apply_responsive_layout() -> void:
 	if not _root_ctrl:
 		return
 	var vp := get_viewport().get_visible_rect().size
-	var portrait := vp.y > vp.x or vp.x < 920.0
+	if vp.x < 10.0 or vp.y < 10.0:
+		return
+	var portrait := vp.y > vp.x
+	var narrow := portrait or vp.x < 860.0
 	_is_portrait = portrait
 
-	_title.add_theme_font_size_override("font_size", 32 if vp.x < 560.0 else (42 if vp.x < 960.0 else 54))
-	_subtitle.add_theme_font_size_override("font_size", 13 if vp.x < 560.0 else 17)
-	_vbox.add_theme_constant_override("separation", 12 if portrait else 18)
+	var p_scale := clampf(vp.y / 1200.0, 1.35, 2.2) if portrait else 1.0
+	_vbox.add_theme_constant_override("separation", int(round(16.0 * p_scale)) if portrait else 16)
+	_title.add_theme_font_size_override("font_size", int(round(44.0 * p_scale)) if portrait else (42 if vp.x < 960.0 else 56))
+	_subtitle.add_theme_font_size_override("font_size", int(round(15.0 * p_scale)) if portrait else 17)
+	_conqueror_lbl.add_theme_font_size_override("font_size", int(round(15.0 * p_scale)) if portrait else 16)
 
-	# Switch cards between vertical stack (portrait) and 3-column row (landscape)
-	_cards_container.vertical = portrait
-	_cards_container.add_theme_constant_override("separation", 12 if portrait else 18)
+	var panel_w := clampf(vp.x - 56.0, 310.0, 980.0) if portrait else clampf(vp.x - 80.0, 320.0, 660.0)
+	_hero_panel.custom_minimum_size = Vector2(panel_w, 0.0)
+	_route_lbl.add_theme_font_size_override("font_size", int(round(14.0 * p_scale)) if portrait else 14)
+	_play_btn.custom_minimum_size = Vector2(clampf(panel_w - 64.0, 220.0, 560.0), int(round(58.0 * p_scale)))
+	_play_btn.add_theme_font_size_override("font_size", int(round(26.0 * p_scale)))
+	if _sub_play_lbl:
+		_sub_play_lbl.add_theme_font_size_override("font_size", int(round(13.0 * p_scale)))
 
-	var p_scale := clampf(vp.y / 1200.0, 1.35, 2.2) if (vp.y > vp.x) else 1.0
-	_title.add_theme_font_size_override("font_size", int(round(46.0 * p_scale)) if (vp.y > vp.x) else (42 if vp.x < 960.0 else 54))
-	_subtitle.add_theme_font_size_override("font_size", int(round(16.0 * p_scale)) if (vp.y > vp.x) else 17)
-	var card_w := clampf(vp.x - 64.0, 300.0, 960.0) if (vp.y > vp.x) else (clampf(vp.x - 40.0, 260.0, 420.0) if portrait else clampf((vp.x - 96.0) / 3.0, 230.0, 320.0))
-	var card_h := clampf(vp.y * 0.19, 175.0, 420.0) if (vp.y > vp.x) else (162.0 if portrait else clampf(vp.y * 0.34, 185.0, 232.0))
-	for c in _cards:
-		(c as PanelContainer).custom_minimum_size = Vector2(card_w, card_h)
+	var pw_w := clampf(vp.x - 56.0, 310.0, 920.0) if portrait else clampf(vp.x - 80.0, 320.0, 540.0)
+	_pw_panel.custom_minimum_size = Vector2(pw_w, 0.0)
+	_pw_hdr.add_theme_font_size_override("font_size", int(round(14.0 * p_scale)))
+	_pw_input.custom_minimum_size = Vector2(int(round(180.0 * p_scale)), int(round(44.0 * p_scale)))
+	_pw_input.add_theme_font_size_override("font_size", int(round(16.0 * p_scale)))
+	_pw_go_btn.custom_minimum_size = Vector2(int(round(78.0 * p_scale)), int(round(44.0 * p_scale)))
+	_pw_go_btn.add_theme_font_size_override("font_size", int(round(16.0 * p_scale)))
+	_pw_status_lbl.add_theme_font_size_override("font_size", int(round(13.0 * p_scale)))
 
-	_hint_lbl.custom_minimum_size = Vector2(clampf(vp.x - 44.0, 260.0, 760.0), 0.0)
-	_hint_lbl.add_theme_font_size_override("font_size", 11 if vp.x < 560.0 else 13)
+	_footer_row.vertical = portrait
+	var fb_h := int(round(46.0 * p_scale))
+	var fb_fs := int(round(14.0 * p_scale))
+	var fb_w := clampf(panel_w * 0.85, 240.0, 720.0) if portrait else 0.0
+	_best_btn.custom_minimum_size = Vector2(fb_w if portrait else 150.0, fb_h)
+	_flame_btn.custom_minimum_size = Vector2(fb_w if portrait else 245.0, fb_h)
+	_land_btn.custom_minimum_size = Vector2(fb_w if portrait else 205.0, fb_h)
+	for b in [_best_btn, _flame_btn, _land_btn]:
+		(b as Button).add_theme_font_size_override("font_size", fb_fs)
+
+	_hint_lbl.custom_minimum_size = Vector2(clampf(vp.x - 48.0, 260.0, 920.0 if portrait else 760.0), 0.0)
+	_hint_lbl.add_theme_font_size_override("font_size", int(round(12.0 * p_scale)) if portrait else (11 if narrow else 13))

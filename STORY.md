@@ -1,68 +1,51 @@
-# Dragon Simulator
+# Dragon Simulator, The Chronicle of Aurelion
 
-## The Lore of Aurelion, the Ashen Sovereign
+## 1. The Awakening of the Ashen Sovereign
 
-*Official World Lore for Dragon Simulator*
+Long before steel bridges spanned the Thames or glass spires pierced the desert clouds, the world belonged to the elder drakes. Greatest among them was **Aurelion, the Emerald Sovereign**, an ancient wyrm whose scales shone like deep forest jade and whose breath could melt stone to glass.
 
-## 1. The Origin and Awakening of Aurelion
+A thousand years ago, an order of mortal mages and master builders bound Aurelion into a deep slumber beneath the Earth's crust. To hold the sleeping dragon in place, they forged **five ancient Binding Seals** along the planet's strongest ley lines, burying one beneath the clay of London, one beneath the granite bedrock of Manhattan, one in the volcanic shadow of Mount Fuji, one beneath the shifting golden sands of the Arabian Gulf and one deep under the glacial volcanic fissures of Iceland. Over the centuries, five great capitals rose directly over those hidden seals, their railways, towers, bridges and power grids unknowingly feeding on the ember heat trapped below.
 
-Before the first stone bridge crossed the Thames, before steel climbed above Manhattan and before neon lit the rain over Tokyo, the upper air belonged to the Elder Dragons. They were neither gods nor beasts. They were living tempests of emerald scale and molten bone, bound to the high ley lines that wrap the Earth in invisible rivers of heat and wind.
+In the modern age, deep foundation drilling and geothermal tunnelling finally cracked the first vault under London. A single spark reached Aurelion's heart. Scales shifted, molten amber eyes snapped open and the ancient sovereign burst free into the twilight sky above the River Thames. To reclaim the sky forever, Aurelion must fly across the world in a single unbroken campaign and shatter all **five Binding Seals**, reducing the cities built upon them to ash.
 
-Greatest among them was **Aurelion**, the Ashen Sovereign. Forged in an older volcanic age when the sky itself ran gold with ash, Aurelion ruled the three great convergence points where fire rose closest to the surface of the world. Where Aurelion banked through the clouds, empires paused in awe and remembered how small their towers truly were.
+## 2. The Five Iconic Cities and Their Seals
 
-When humanity learned to trap lightning inside copper and raise cages of glass and iron, an ancient pact was struck beneath a blood moon. Three great Binding Seals were hammered into the bedrock of the three convergence points. Each seal drank the heat of the ley lines and lulled Aurelion into a deep slumber beneath layers of volcanic basalt and sea mist. For a thousand years the sovereign slept, wings folded like darkened cliffs, heart beating once every winter.
+### City 1, London, England, The Seal of Stone and River
+London is where Aurelion first breaks the surface. Beneath Westminster and the River Thames lies the oldest seal, anchored by heavy stone and iron. Big Ben, the London Eye, Tower Bridge, The Shard and St Paul's Cathedral stand like proud monuments over the dragon's former prison. Burning London to 100% destruction shatters the first seal, awakens **Blue Hellfire** and reveals the stage password **`IRONFALL`** for New York.
 
-The modern world forgot the pact. Cities grew taller, hotter and louder directly above the seals. Steel needles pierced the clouds. Deep tunnels cracked the bedrock. Exhaust and electric glare choked the old wind paths until the first seal fractured beneath the River Thames.
+### City 2, New York, America, The Seal of Iron and Tide
+Drawn west across the Atlantic along the ley line, Aurelion arrives over Manhattan at moody twilight. The Statue of Liberty holds her torch against the sky while One World Trade Center, the Empire State Building, Chrysler Building and Brooklyn Bridge tower over the harbour. Toppling Manhattan's steel giants breaks the second seal, unlocks **Elder Violet** flame and reveals the stage password **`STEELBAY`** for Tokyo.
 
-One cold twilight in December, a single spark reached the cavern below the river. Aurelion opened eyes of molten amber, drew breath for the first time in a millennium and tore upward through the mist. The age of quiet skies was over.
+### City 3, Tokyo, Japan, The Seal of Neon and Mountain
+The third seal hums beneath the electric neon dusk of Tokyo Bay, watched over by snow capped Mount Fuji. Tokyo Tower, Tokyo Skytree, the vermilion pagoda of Senso-ji, Rainbow Bridge and the soaring towers of Shinjuku glow like embers in the night. Reducing Tokyo to ash breaks the third seal, awakens **Solar Gold** flame and reveals the stage password **`NEONASH`** for Dubai.
 
-## 2. The Three Chapters and the Three Seals
+### City 4, Dubai, UAE, The Seal of Gold and Sand
+Across the deserts of the Arabian Gulf, the fourth seal sleeps beneath a shimmering corridor of glass and gold. At amber sunset, the monumental tiered spire of Burj Khalifa, the offshore sail of Burj Al Arab, the golden Dubai Frame, Museum of the Future and the twisted Cayan Marina Tower rise above the sand dunes and palm lined coast. Melting Dubai to glass shatters the fourth seal, unlocks **Aurora Flame** and reveals the stage password **`SUNSPIRE`** for Reykjavik.
 
-Each playable city stands directly over one of the three ancient Binding Seals. To reclaim the sky and shatter the pact forever, Aurelion must reduce every skyline and every anchoring monument to glowing ash.
+### City 5, Reykjavik, Iceland, The Seal of Frost and Ash
+The final and oldest seal lies locked between glacier ice and live volcanic magma beneath the dancing green and teal ribbons of the Aurora Borealis. The stepped basalt spire of Hallgrimskirkja, the crystal glass facade of Harpa Concert Hall, Perlan Glass Dome, the Sun Voyager pier and the colourful Nordic roofs of Old Town stand framed by floating fjord icebergs and glowing volcanic mountains. Burning Reykjavik to 100% shatters the final seal and crowns Aurelion **Grand Conqueror** across all five iconic cities.
 
-### Chapter One, England, London, the First Seal
+## 3. The Five Legendary Flames
 
-Beneath the dark tide of the Thames lies the Seal of Iron and Stone. London was built atop its ribs, anchoring the ancient lock with five great monuments. The clock tower of **Big Ben and Parliament** keeps the rhythm of the seal. The turning wheel of the **London Eye** traps the river wind in an endless circle. **Tower Bridge** clamps the two banks together like twin iron fangs, while **The Shard** and **The Gherkin** stab straight into the storm clouds like glass spears.
+As Aurelion breaks each Binding Seal in the five city campaign, the dragon reclaims an older, fiercer breath from the age of myth.
 
-Aurelion rises out of the misty sunset with a thunderous wingbeat. Every skyscraper that collapses weakens the stone below and when the five landmarks fall into ember and smoke, the First Seal shatters with a roar felt across the Channel. Far to the west, across the black Atlantic, the second lock begins to glow.
+* **Dragon Fire (Starting Breath).** Classic molten orange and gold draconic fire, hot enough to char brick, steel and timber in seconds.
+* **Blue Hellfire (Unlocked after Conquering London or Password `IRONFALL`).** Seething cobalt and ice white plasma fire that roars out of the shattered Thames seal.
+* **Elder Violet (Unlocked after Conquering New York or Password `STEELBAY`).** Arcane amethyst and magenta dragonfire drawn from the ley currents beneath Manhattan.
+* **Solar Gold (Unlocked after Conquering Tokyo or Password `NEONASH`).** Pure incandescent sunlight forged in the heart of the first dawn.
+* **Aurora Flame (Unlocked after Conquering Dubai or Password `SUNSPIRE`).** Shimmering emerald, teal and cyan northern lights breath born where dragonfire meets arctic ice.
 
-### Chapter Two, America, New York, the Second Seal
+## 4. Retro Stage Passwords
 
-Across the ocean stands the Seal of Steel and Harbour. New York is a fortress of vertical ambition, stacked higher than any city Aurelion has ever seen. At the mouth of the bay, the **Statue of Liberty** holds aloft a copper flame that mocks true dragon fire. Behind her rise the dark glass monolith of **One World Trade Center**, the soaring art deco crowns of the **Empire State Building** and the **Chrysler Building** and the sweeping stone cables of the **Brooklyn Bridge**.
+Completing each city reveals a short, classic uppercase password you can enter on the home screen to jump straight back into that city with its progression flame already unlocked.
 
-The air above Manhattan is thick with rising thermals and howling wind corridors between the towers. As Aurelion sweeps low over the avenues, sirens wail and crowds scatter beneath a sky turning from twilight indigo to furnace orange. When the harbour burns from end to end and the five great spires fall, the Second Seal cracks open, sending a shockwave racing west across the Pacific.
+| City Completed | Password Unlocked | Jumps To | Flame Tier Unlocked |
+| --- | --- | --- | --- |
+| City 1, London | `IRONFALL` | City 2, New York | Blue Hellfire |
+| City 2, New York | `STEELBAY` | City 3, Tokyo | Elder Violet |
+| City 3, Tokyo | `NEONASH` | City 4, Dubai | Solar Gold |
+| City 4, Dubai | `SUNSPIRE` | City 5, Reykjavik | Aurora Flame |
 
-### Chapter Three, Japan, Tokyo, the Final Seal
+## 5. The Grand Conqueror Ending
 
-The oldest and deepest lock of all is the Seal of Ash and Neon, anchored in the shadow of **Mount Fuji**. Tokyo blazes with electric magenta and cyan, a labyrinth of high towers built to drown out the quiet power of the sacred mountain. Five pillars hold the final ward in place. The crimson lattice of **Tokyo Tower**, the sky piercing needle of **Tokyo Skytree**, the ancient wooden eaves of **Senso ji Pagoda**, the harbour span of **Rainbow Bridge** and the dense canyon of **Shinjuku Towers**.
-
-This is Aurelion's ultimate reckoning. Neon glass melts into rivers of light while cherry blossom ash drifts through towering plumes of smoke. As the final structure tumbles and the skyline surrenders to the inferno, the Third Seal breaks apart. The ancient mountain answers with a deep rumble and the ley lines ignite across the entire planet.
-
-## 3. The Four Legendary Flames
-
-Dragon fire is not merely heat. It is memory made visible. As Aurelion shatters each Binding Seal, an older and deadlier flame awakens inside the sovereign's chest.
-
-* **Dragon Fire (Unlocked from the Start).** The classic molten ember of the volcanic age. Bright gold at the core, searing orange through the jet and deep crimson at the edge, built to chew through stone, brick and glass.
-* **Blue Hellfire (Unlocked after Conquering 1 City).** Born from the shattered First Seal, this superheated azure torrent burns far hotter than ordinary flame, turning twilight skylines electric cobalt before reducing steel frames to white ash.
-* **Elder Violet (Unlocked after Conquering 2 Cities).** The arcane plasma of the oldest Sky Kings. Drawn straight from the raw ley lines beneath the oceans, its violet core crackles with ancient energy and paints the clouds in royal amethyst.
-* **Solar Gold (Unlocked after Conquering All 3 Cities).** The legendary crown flame of the Ashen Sovereign. Pure incandescent sunlight forged in the heart of the first dawn, reserved only for a dragon who has conquered London, New York and Tokyo.
-
-## 4. The Grand Conqueror Ending
-
-When the last tower of Tokyo falls and all three Binding Seals lie in ruin, Aurelion earns the title of **Grand Conqueror**. The rivers of fire beneath the Earth flow freely once more, linking the Thames, the Hudson and the shadow of Mount Fuji in a single golden current high above the clouds.
-
-The skies belong to dragons again. Humanity looks up from the smouldering ruins not in disbelief, for the old myths are no longer myths. And yet, far beyond the burning horizons of London, New York and Tokyo, the ley lines hum toward darker continents where older seals still sleep beneath desert sand, alpine ice and ancient stone. Aurelion banks into the crimson dawn, wings spread wide, listening for the next pulse of fire.
-
-## 5. Short Blurb and Store Ready Lore Hooks
-
-### Short Store Blurb
-
-For a thousand years the ancient emerald dragon Aurelion slept beneath three hidden Binding Seals under London, New York and Tokyo. Now the modern world has cracked the stone and woken the sovereign of the skies. Spread your wings, unleash roaring dragon fire, topple iconic landmarks in fastest wipeout speedruns and unlock four legendary flames to claim the title of Grand Conqueror.
-
-### Punchy Lore Hooks for Trailers and Posts
-
-* A thousand years of sleep ended in a single spark. Aurelion rises.
-* Three iconic cities built over three ancient seals. None of them will stand.
-* Burn London, New York and Tokyo to ash in first person dragon flight.
-* Shatter the seals to unlock Blue Hellfire, Elder Violet and Solar Gold.
-* Conquer all three skylines and reclaim the sky as Grand Conqueror.
+When the stepped spire of Hallgrimskirkja falls beneath the northern lights and all five Binding Seals lie in ruin, Aurelion earns the title of **Grand Conqueror**. The rivers of fire beneath the Earth flow freely once more, linking the Thames, the Hudson, Tokyo Bay, the golden dunes of Dubai and the volcanic fjords of Iceland in a single luminous current high above the clouds. The skies belong to dragons again.

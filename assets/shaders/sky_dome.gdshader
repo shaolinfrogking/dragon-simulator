@@ -8,6 +8,7 @@ uniform vec3 sun_dir = vec3(-0.6, 0.22, -0.75);
 uniform vec3 sun_color = vec3(1.0, 0.82, 0.52);
 uniform float star_strength = 0.25;
 uniform float inferno_glow = 0.0;
+uniform float aurora_strength = 0.0;
 
 varying vec3 v_dir;
 
@@ -54,12 +55,13 @@ void fragment() {
 	float low_band = exp(-max(h, 0.0) * 6.0);
 	col = mix(col, vec3(0.92, 0.32, 0.07), clamp(low_band * inferno_glow * 0.62, 0.0, 0.62));
 
-	// Dramatic sun disc & warm atmospheric bloom (restrained so it never clips)
+	// Dramatic sun disc & warm atmospheric bloom (softened under Nordic Aurora skies)
 	vec3 sdir = normalize(sun_dir);
 	float sd = max(dot(d, sdir), 0.0);
-	col += sun_color * pow(sd, 8.0) * 0.32;
-	col += sun_color * pow(sd, 64.0) * 0.68;
-	col += vec3(1.0, 0.94, 0.80) * smoothstep(0.9985, 0.9996, sd) * 1.05;
+	float sun_vis = 1.0 - clamp(aurora_strength * 0.85, 0.0, 0.85);
+	col += sun_color * pow(sd, 8.0) * 0.32 * sun_vis;
+	col += sun_color * pow(sd, 64.0) * 0.68 * sun_vis;
+	col += vec3(1.0, 0.94, 0.80) * smoothstep(0.9985, 0.9996, sd) * 1.05 * sun_vis;
 
 	// Layered twilight billowing clouds (lit warm amber/copper underneath, cool slate/indigo on top!)
 	if (h > 0.02) {
@@ -72,7 +74,24 @@ void fragment() {
 		vec3 cloud_lit = mix(horizon_color * 1.15, sun_color * 0.92, pow(sd, 2.2));
 		cloud_lit = mix(cloud_lit, vec3(0.96, 0.42, 0.12), clamp(inferno_glow * 0.55, 0.0, 0.55));
 		vec3 cloud_col = mix(cloud_dark, cloud_lit, smoothstep(0.38, 0.76, c2) * (0.45 + 0.55 * pow(sd, 1.5)));
-		col = mix(col, cloud_col, cloud_mask * horizon_fade * 0.68);
+		col = mix(col, cloud_col, cloud_mask * horizon_fade * (aurora_strength > 0.1 ? 0.36 : 0.68));
+	}
+
+	// Animated shimmering Aurora Borealis ribbons (Reykjavik Nordic sky!)
+	if (aurora_strength > 0.01 && h > 0.03) {
+		float az = atan(d.x, -d.z);
+		float w1 = 0.22 + 0.09 * sin(az * 2.4 + TIME * 0.28) + 0.05 * cos(az * 5.2 - TIME * 0.19);
+		float w2 = 0.38 + 0.10 * cos(az * 1.9 - TIME * 0.22) + 0.05 * sin(az * 4.5 + TIME * 0.31);
+		float b1 = exp(-abs(h - w1) * 14.0);
+		float b2 = exp(-abs(h - w2) * 11.5);
+		float rays = 0.45 + 0.55 * vnoise(vec2(az * 18.0 + TIME * 0.35, h * 4.0));
+		float a_mask = clamp((b1 * 1.05 + b2 * 0.78) * rays * smoothstep(0.04, 0.14, h), 0.0, 1.0);
+		vec3 aurora_green = vec3(0.08, 0.98, 0.54);
+		vec3 aurora_teal = vec3(0.08, 0.82, 0.86);
+		vec3 aurora_violet = vec3(0.56, 0.22, 0.88);
+		vec3 a_col = mix(aurora_green, aurora_teal, smoothstep(0.18, 0.36, h));
+		a_col = mix(a_col, aurora_violet, smoothstep(0.36, 0.56, h) * 0.70);
+		col += a_col * a_mask * aurora_strength * 1.05;
 	}
 
 	// Soft misty horizon haze blending distant city silhouettes into the twilight sky

@@ -322,6 +322,7 @@ static func make_sky_dome(theme: Dictionary) -> MeshInstance3D:
 	mat.set_shader_parameter("sun_dir", theme.get("sun_dir", Vector3(-0.6, 0.20, -0.76)))
 	mat.set_shader_parameter("sun_color", theme.get("sun_color", Color(1.0, 0.82, 0.52)))
 	mat.set_shader_parameter("star_strength", theme.get("star_intensity", 0.28))
+	mat.set_shader_parameter("aurora_strength", theme.get("aurora_strength", 0.0))
 	var mi := MeshInstance3D.new()
 	mi.name = "SkyDome"
 	mi.mesh = sphere

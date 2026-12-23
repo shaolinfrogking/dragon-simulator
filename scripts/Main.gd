@@ -22,6 +22,7 @@ var _combo_timer := 0.0
 var _scoreboard: ScoreboardManager
 var _shot_mode := ""
 var _shot_frames := 0
+var _qa_mode := false
 
 func _ready() -> void:
 	var vp := get_viewport()
@@ -53,7 +54,7 @@ func _ready() -> void:
 	_hud.next_city_pressed.connect(_on_next_city)
 	_hud.scoreboard_pressed.connect(_on_scoreboard_requested)
 	_hud.landscape_pressed.connect(_on_landscape_requested)
-	_hud.music_toggled.connect(func(enabled: bool):
+	_hud.music_toggled.connect(func(_enabled: bool):
 		_audio.toggle_music()
 	)
 	add_child(_hud)
@@ -62,6 +63,7 @@ func _ready() -> void:
 
 	_menu = MainMenuUI.new()
 	_menu.zone_selected.connect(_on_zone_selected)
+	_menu.password_submitted.connect(_on_password_submitted)
 	_menu.scoreboard_requested.connect(_on_scoreboard_requested)
 	_menu.landscape_requested.connect(_on_landscape_requested)
 	_menu.flame_cycled.connect(_on_flame_cycled)
@@ -74,6 +76,10 @@ func _ready() -> void:
 		if s.begins_with("--shot="):
 			_shot_mode = s.trim_prefix("--shot=").to_lower()
 
+	if OS.has_feature("web"):
+		var q = JavaScriptBridge.eval("window.location.search.indexOf('qa=1') !== -1")
+		_qa_mode = bool(q)
+
 	if _shot_mode != "":
 		_setup_screenshot_mode(_shot_mode)
 	else:
@@ -81,123 +87,53 @@ func _ready() -> void:
 		_menu.set_open(true)
 
 func _setup_screenshot_mode(mode: String) -> void:
-	_menu.visible = false
+	_menu.set_open(false)
 	_hud.visible = true
-	_shot_frames = 14
+	_shot_frames = 18
 	match mode:
-		"london_v6", "london_v5":
-			_load_zone("london", true)
-			_zone_elapsed = 42.7
-		"london_fire_v7":
-			_load_zone("london", true)
-			_zone_elapsed = 48.2
-			_score = 14850
-			_combo = 6
-			_max_combo = 6
-			_combo_timer = 4.0
-			_dragon.set_demo_fire(true)
-			var _bf7: CityBurner = _current_zone.get("burner")
-			if _bf7:
-				_bf7.ignite_demo_inferno(_dragon.position + _dragon.get_forward() * 145.0, 220.0)
-			_shot_frames = 22
-		"victory_london_v7":
-			_load_zone("london", true)
-			_zone_elapsed = 88.4
-			_score = 34200
-			_max_combo = 9
-			var _bvl: CityBurner = _current_zone.get("burner")
-			if _bvl:
-				_bvl.ignite_demo_inferno(_dragon.position + _dragon.get_forward() * 120.0, 260.0)
-			_show_victory_now({ "total": 355, "landmarks_destroyed": 5, "landmarks_total": 5 }, true)
-			_shot_frames = 14
-		"victory_tokyo_v7":
-			_load_zone("tokyo", true)
-			_zone_elapsed = 102.7
-			_score = 39800
-			_max_combo = 11
-			var _bvt: CityBurner = _current_zone.get("burner")
-			if _bvt:
-				_bvt.ignite_demo_inferno(_dragon.position + _dragon.get_forward() * 120.0, 260.0)
-			_show_victory_now({ "total": 345, "landmarks_destroyed": 5, "landmarks_total": 5 }, true)
-			_shot_frames = 14
-		"menu_v7":
+		"menu_v9":
 			_load_zone("london", false)
 			_hud.visible = false
 			_menu.refresh_pbs(_scoreboard)
-			_menu.visible = true
+			_menu.set_open(true)
 			_shot_frames = 14
-		"london_burning_v6", "london_burning_v5":
-			_load_zone("london", true)
-			_zone_elapsed = 58.3
+		"dubai_burning_v9":
+			_load_zone("dubai", true)
+			_zone_elapsed = 54.2
+			_score = 19400
+			_combo = 7
+			_max_combo = 7
+			_combo_timer = 4.0
 			_dragon.set_demo_fire(true)
-			var _b: CityBurner = _current_zone.get("burner")
-			if _b:
-				_b.ignite_demo_inferno(_dragon.position + _dragon.get_forward() * 145.0, 220.0)
+			var _bd: CityBurner = _current_zone.get("burner")
+			if _bd:
+				_bd.ignite_demo_inferno(_dragon.position + _dragon.get_forward() * 170.0, 250.0)
 			_shot_frames = 22
-		"tokyo_v6":
-			_load_zone("tokyo", true)
-			_zone_elapsed = 68.4
-			var _bt: CityBurner = _current_zone.get("burner")
-			if _bt:
-				_bt.ignite_demo_inferno(_dragon.position + _dragon.get_forward() * 145.0, 240.0)
-			_dragon.trigger_roar()
-			_shot_frames = 20
-		"people_detail_v6":
-			_load_zone("london", true)
-			_zone_elapsed = 21.5
-			_dragon.position = Vector3(-40.0, 13.0, -64.0)
-			_dragon.yaw = -1.55
-			_dragon.pitch = -0.22
-			_dragon.speed = 22.0
-			var _bp: CityBurner = _current_zone.get("burner")
-			if _bp:
-				_bp.ignite_demo_inferno(Vector3(65.0, 2.0, -90.0), 110.0)
-				_bp._panic_people_near(Vector3(30.0, 2.0, -64.0), 180.0)
-			_shot_frames = 18
-		"mobile_portrait_v6":
-			_load_zone("london", true)
-			_zone_elapsed = 31.8
-			_hud.set_touch_mode(true)
+		"reykjavik_burning_v9":
+			_load_zone("reykjavik", true)
+			_zone_elapsed = 62.8
+			_score = 24800
+			_combo = 8
+			_max_combo = 8
+			_combo_timer = 4.0
 			_dragon.set_demo_fire(true)
-			var _bm: CityBurner = _current_zone.get("burner")
-			if _bm:
-				_bm.ignite_demo_inferno(_dragon.position + _dragon.get_forward() * 145.0, 220.0)
+			var _br: CityBurner = _current_zone.get("burner")
+			if _br:
+				_br.ignite_demo_inferno(_dragon.position + _dragon.get_forward() * 165.0, 240.0)
 			_shot_frames = 22
-		"people_detail_v5":
-			# Low dramatic swoop right over Westminster Bridge & Embankment so articulated fleeing pedestrians are crisp & clear!
-			_load_zone("london", true)
-			_zone_elapsed = 19.4
-			_dragon.position = Vector3(-65.0, 13.0, -68.0)
-			_dragon.yaw = 1.55
-			_dragon.pitch = -0.24
-			_dragon.speed = 22.0
-			var _b: CityBurner = _current_zone.get("burner")
-			if _b:
-				_b.ignite_demo_inferno(Vector3(-155.0, 2.0, -82.0), 120.0)
-				_b._panic_people_near(Vector3(-145.0, 2.0, -68.0), 180.0)
-			_shot_frames = 18
-		"mobile_portrait_v5":
-			_load_zone("london", true)
-			_zone_elapsed = 31.8
-			_hud.set_touch_mode(true)
-			_dragon.set_demo_fire(true)
-			var _b: CityBurner = _current_zone.get("burner")
-			if _b:
-				_b.ignite_demo_inferno(_dragon.position + _dragon.get_forward() * 145.0, 220.0)
-			_shot_frames = 22
-		"mobile_landscape_v5":
-			_load_zone("tokyo", true)
-			_zone_elapsed = 74.2
-			_hud.set_touch_mode(true)
-			var _b: CityBurner = _current_zone.get("burner")
-			if _b:
-				_b.ignite_demo_inferno(_dragon.position + _dragon.get_forward() * 145.0, 240.0)
-			_dragon.trigger_roar()
-			_shot_frames = 20
-		"scoreboard_v5":
-			_load_zone("london", true)
-			_zone_elapsed = 84.6
-			_hud.show_scoreboard(_scoreboard)
+		"victory_dubai_v9":
+			_load_zone("dubai", true)
+			_zone_elapsed = 96.4
+			_score = 38400
+			_max_combo = 10
+			_show_victory_now({ "total": 340, "landmarks_destroyed": 5, "landmarks_total": 5 }, true)
+			_shot_frames = 14
+		"victory_reykjavik_v9":
+			_load_zone("reykjavik", true)
+			_zone_elapsed = 94.2
+			_score = 42600
+			_max_combo = 12
+			_show_victory_now({ "total": 310, "landmarks_destroyed": 5, "landmarks_total": 5 }, true)
 			_shot_frames = 14
 		_:
 			_load_zone("london", true)
@@ -217,6 +153,7 @@ func _load_zone(zone_id: String, start_flying: bool) -> void:
 	_max_combo = 0
 	_combo_timer = 0.0
 	_audio.stop_victory_fanfare()
+	_dragon.stop_actions()
 	_apply_flame_skin()
 	if _hud:
 		_hud.hide_victory()
@@ -228,7 +165,12 @@ func _load_zone(zone_id: String, start_flying: bool) -> void:
 			_current_zone = ZoneNewYork.build()
 		"tokyo":
 			_current_zone = ZoneTokyo.build()
+		"dubai":
+			_current_zone = ZoneDubai.build()
+		"reykjavik":
+			_current_zone = ZoneReykjavik.build()
 		_:
+			_current_zone_id = "london"
 			_current_zone = ZoneLondon.build()
 
 	add_child(_current_zone["root"])
@@ -237,7 +179,7 @@ func _load_zone(zone_id: String, start_flying: bool) -> void:
 	_dragon.active = start_flying
 	_hud.set_zone_stats(_current_zone["name"], 0, 0, 0.0)
 	if start_flying:
-		_hud.show_banner("%s — Burn the City!" % _current_zone["name"])
+		_hud.show_banner("%s - Burn the City!" % _current_zone["name"])
 
 func _on_dragon_roar(origin: Vector3) -> void:
 	if not _current_zone.has("burner"):
@@ -257,19 +199,37 @@ func _spawn_explosion(pos: Vector3) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
 		var kc := (event as InputEventKey).keycode
-		if kc == KEY_ESCAPE or kc == KEY_M:
-			if _menu.visible:
-				_menu.visible = false
+		if _menu.visible:
+			if _menu.is_password_focused():
+				return
+			if kc == KEY_ESCAPE:
+				_menu.set_open(false)
 				_hud.visible = true
 				_dragon.active = true
-			else:
-				_open_menu()
-		elif kc == KEY_1 and not _menu.visible:
+			return
+		if kc == KEY_ESCAPE or kc == KEY_M:
+			_open_menu()
+		elif kc == KEY_1:
 			_load_zone("london", true)
-		elif kc == KEY_2 and not _menu.visible:
+		elif kc == KEY_2:
 			_load_zone("newyork", true)
-		elif kc == KEY_3 and not _menu.visible:
+		elif kc == KEY_3:
 			_load_zone("tokyo", true)
+		elif kc == KEY_4:
+			_load_zone("dubai", true)
+		elif kc == KEY_5:
+			_load_zone("reykjavik", true)
+		elif _qa_mode and kc == KEY_F8:
+			var _qb: CityBurner = _current_zone.get("burner")
+			if _qb:
+				_qb.ignite_demo_inferno(_dragon.position + _dragon.get_forward() * 155.0, 240.0)
+			_dragon.set_demo_fire(true)
+		elif _qa_mode and kc == KEY_F9:
+			if not _victory_shown:
+				_zone_elapsed = maxf(_zone_elapsed, 84.6)
+				_score = maxi(_score, 26500)
+				_max_combo = maxi(_max_combo, 9)
+				_show_victory_now({ "total": 340, "landmarks_destroyed": 5, "landmarks_total": 5 }, false)
 
 func _process(delta: float) -> void:
 	if _current_zone.is_empty():
@@ -281,17 +241,17 @@ func _process(delta: float) -> void:
 		if is_instance_valid(n):
 			n.rotate_z(anim["speed"] * delta)
 
-	# Move river cruisers & harbour ferries
+	# Move river cruisers, yachts & harbour ferries
 	for bt in _current_zone.get("boats", []):
 		var bn: Node3D = bt["node"]
 		if is_instance_valid(bn):
 			var spd: float = bt.get("speed", 6.0)
 			if bt.has("axis") and bt["axis"] == "x":
-				bn.position.x += spd * delta
+				bn.position.x += spd * delta * float(bt.get("dir", 1.0))
 				if bn.position.x > bt["max"]: bn.position.x = bt["min"]
 				elif bn.position.x < bt["min"]: bn.position.x = bt["max"]
 			elif bt.has("min") and bt.has("max"):
-				bn.position.z += spd * delta
+				bn.position.z += spd * delta * float(bt.get("dir", 1.0))
 				if bn.position.z > bt["max"]: bn.position.z = bt["min"]
 				elif bn.position.z < bt["min"]: bn.position.z = bt["max"]
 
@@ -375,7 +335,7 @@ func _process(delta: float) -> void:
 					arrow = "<< LEFT"
 				elif ang < -0.35:
 					arrow = "RIGHT >>"
-			_hud.set_target_compass(true, "%s %d LEFT  •  %d m" % [arrow, rem, int(round(near["dist"]))])
+			_hud.set_target_compass(true, "%s %d LEFT  |  %d m" % [arrow, rem, int(round(near["dist"]))])
 		else:
 			_hud.set_target_compass(false, "")
 
@@ -390,7 +350,7 @@ func _process(delta: float) -> void:
 			_audio.play_victory_fanfare()
 			_audio.play_roar()
 			_dragon.add_rumble(0.65)
-			_hud.show_banner("CITY CONQUERED — 100% DESTROYED!", 2.2)
+			_hud.show_banner("CITY CONQUERED - 100% DESTROYED!", 2.2)
 
 		if _victory_delay > 0.0 and not _victory_shown:
 			_victory_delay -= delta
@@ -398,7 +358,7 @@ func _process(delta: float) -> void:
 				_show_victory_now(_victory_pending_st)
 		elif pct >= 75 and (_milestone_mask & 4) == 0:
 			_milestone_mask |= 4
-			_hud.show_banner("75% RUINS — THE CITY FALLS!", 3.5)
+			_hud.show_banner("75% RUINS - THE CITY FALLS!", 3.5)
 		elif pct >= 50 and (_milestone_mask & 2) == 0:
 			_milestone_mask |= 2
 			_hud.show_banner("50% IN FLAMES!", 3.2)
@@ -406,7 +366,7 @@ func _process(delta: float) -> void:
 			_milestone_mask |= 1
 			_hud.show_banner("25% BURNED!", 2.8)
 
-	# Automated v4 screenshot capture
+	# Automated screenshot capture
 	if _shot_mode != "":
 		_shot_frames -= 1
 		if _shot_frames == 0:
@@ -429,18 +389,36 @@ func _open_menu() -> void:
 	_hud.hide_scoreboard()
 	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
 	_menu.refresh_pbs(_scoreboard)
-	_menu.visible = true
+	_menu.set_open(true)
 
 func _on_zone_selected(zone_id: String) -> void:
-	_menu.visible = false
+	_menu.set_open(false)
 	_hud.visible = true
 	_load_zone(zone_id, true)
-	if OS.has_feature("web") or DisplayServer.is_touchscreen_available():
-		if DisplayServer.is_touchscreen_available():
-			_hud.set_touch_mode(true)
+	if DisplayServer.is_touchscreen_available():
+		_hud.set_touch_mode(true)
+
+func _on_password_submitted(raw_code: String) -> void:
+	var match_info := ScoreboardManager.resolve_password(raw_code)
+	if match_info.is_empty():
+		_menu.show_password_error("UNKNOWN CODE")
+		return
+	var target_zone := String(match_info["zone_id"])
+	var stage_num := int(match_info["stage"])
+	var flame_id := String(match_info["flame_id"])
+	_scoreboard.unlock_stage_via_password(stage_num, flame_id)
+	_apply_flame_skin()
+	_menu.clear_password_input()
+	_menu.set_open(false)
+	_hud.visible = true
+	_load_zone(target_zone, true)
+	var skin := _scoreboard.get_flame_skin_info()
+	_hud.show_banner("PASSWORD ACCEPTED - %s (%s)" % [String(match_info["city"]), String(skin["name"])], 3.2)
+	if DisplayServer.is_touchscreen_available():
+		_hud.set_touch_mode(true)
 
 func _on_next_city() -> void:
-	var nxt := "newyork" if _current_zone_id == "london" else ("tokyo" if _current_zone_id == "newyork" else "london")
+	var nxt := ScoreboardManager.get_next_zone(_current_zone_id)
 	_load_zone(nxt, true)
 
 func _on_scoreboard_requested() -> void:
@@ -459,6 +437,15 @@ func _on_landscape_requested() -> void:
 	else:
 		_hud.show_banner("Landscape / Fullscreen toggled", 1.8)
 
+func _get_victory_title(zone_id: String) -> String:
+	match zone_id:
+		"london": return "LONDON WIPED OUT"
+		"newyork": return "NEW YORK IN ASHES"
+		"tokyo": return "TOKYO DESTROYED"
+		"dubai": return "DUBAI MELTED TO GLASS"
+		"reykjavik": return "REYKJAVIK IN ASHES"
+		_: return "CITY CONQUERED"
+
 func _show_victory_now(st: Dictionary, is_demo: bool = false) -> void:
 	_victory_shown = true
 	_dragon.active = false
@@ -469,35 +456,49 @@ func _show_victory_now(st: Dictionary, is_demo: bool = false) -> void:
 	var final_score := _score + speed_bonus
 	var rec: Dictionary
 	if is_demo:
+		var pw_demo := ScoreboardManager.get_password_for_beating(_current_zone_id)
 		rec = {
 			"is_new_pb": true,
 			"pb": _zone_elapsed,
 			"stars": _scoreboard.get_stars_for_time(_current_zone_id, _zone_elapsed),
 			"medal": _scoreboard.get_medal(_current_zone_id, _zone_elapsed),
-			"all_conquered": _current_zone_id == "tokyo",
-			"unlocked_flame": "BLUE HELLFIRE" if _current_zone_id == "london" else "SOLAR GOLD",
+			"conquered_count": 5 if _current_zone_id == "reykjavik" else 4,
+			"all_conquered": _current_zone_id == "reykjavik",
+			"unlocked_flame": "AURORA FLAME" if _current_zone_id == "dubai" else "",
+			"unlocked_password": String(pw_demo.get("code", "")),
+			"unlocked_next_city": String(pw_demo.get("next_city", "")),
 		}
 	else:
 		rec = _scoreboard.record_run(_current_zone_id, _zone_elapsed, final_score, _max_combo)
 	var time_str := ScoreboardManager.format_time(_zone_elapsed)
 	var pb_str := ScoreboardManager.format_time(rec["pb"])
-	var vtitle := "LONDON WIPED OUT" if _current_zone_id == "london" else ("NEW YORK IN ASHES" if _current_zone_id == "newyork" else "TOKYO DESTROYED")
-	var banner := "GRAND CONQUEROR — ALL 3 CITIES BURNED" if rec["all_conquered"] else ("NEW PERSONAL BEST" if rec["is_new_pb"] else "")
-	var unlock_txt := ("UNLOCKED FLAME  " + String(rec["unlocked_flame"]) + "!") if String(rec["unlocked_flame"]) != "" else ""
+	var vtitle := _get_victory_title(_current_zone_id)
+	var is_grand := bool(rec["all_conquered"])
+	var banner := "GRAND CONQUEROR - ALL 5 ICONIC CITIES BURNED" if is_grand else ("NEW PERSONAL BEST" if rec["is_new_pb"] else "")
+	var unlock_txt := ("UNLOCKED FLAME: " + String(rec["unlocked_flame"]) + "!") if String(rec["unlocked_flame"]) != "" else ""
+	var pw_txt := ""
+	if is_grand:
+		pw_txt = "STAGE PASSWORDS\nIRONFALL (NY) | STEELBAY (TOKYO) | NEONASH (DUBAI) | SUNSPIRE (REYKJAVIK)"
+	elif String(rec.get("unlocked_password", "")) != "":
+		pw_txt = "PASSWORD UNLOCKED:  %s  (%s)" % [String(rec["unlocked_password"]), String(rec["unlocked_next_city"])]
+
 	var lm_d := int(st.get("landmarks_destroyed", 5))
 	var lm_t := int(st.get("landmarks_total", 5))
-	var stats_txt := "%s
-Score %d  •  Max Combo x%d
-%d Structures  •  %d/%d Landmarks  •  PB %s" % [
-		rec["medal"], final_score, maxi(1, _max_combo), int(st.get("total", 350)), lm_d, lm_t, pb_str
+	var stats_txt := "%s\nScore %d  |  Max Combo x%d\n%d Structures  |  %d/%d Landmarks  |  PB %s" % [
+		rec["medal"], final_score, maxi(1, _max_combo), int(st.get("total", 340)), lm_d, lm_t, pb_str
 	]
-	_hud.show_victory(_current_zone_id, vtitle, time_str, stats_txt, int(rec["stars"]), banner, unlock_txt)
+	if is_grand:
+		var tot_score := maxi(final_score, _scoreboard.get_total_campaign_score())
+		var tot_time := _scoreboard.get_total_campaign_time()
+		var conq_cnt := maxi(int(rec.get("conquered_count", 1)), 1)
+		stats_txt += "\nCAMPAIGN TOTAL: %d/5 Cities  |  %d PTS  |  %s" % [conq_cnt, tot_score, ScoreboardManager.format_time(tot_time if tot_time > 0.0 else _zone_elapsed)]
+	_hud.show_victory(_current_zone_id, vtitle, time_str, stats_txt, int(rec["stars"]), banner, unlock_txt, pw_txt)
 
 func _on_flame_cycled() -> void:
 	var skin := _scoreboard.cycle_flame_skin()
 	_apply_flame_skin()
 	_menu.refresh_pbs(_scoreboard)
-	_hud.show_banner("FLAME  " + String(skin["name"]), 1.8)
+	_hud.show_banner("FLAME: " + String(skin["name"]), 1.8)
 
 func _apply_flame_skin() -> void:
 	if not _scoreboard or not _dragon:
