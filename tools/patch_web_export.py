@@ -16,7 +16,7 @@ MANIFEST_PATH = os.path.join(WEB_DIR, "manifest.json")
 MANIFEST = {
     "name": "Dragon Simulator",
     "short_name": "Dragon Sim",
-    "description": "First-person dragon flight and city destruction speedrun simulator over London, New York and Tokyo.",
+    "description": "3D dragon flight and city destruction game over London, New York, Tokyo, Dubai and Reykjavik with dynamic weather and retro stage passwords.",
     "start_url": "./index.html",
     "display": "standalone",
     "orientation": "landscape",

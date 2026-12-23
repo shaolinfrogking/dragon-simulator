@@ -6,7 +6,7 @@ config_version=5
 [application]
 
 config/name="Dragon Simulator"
-config/description="First-person dragon flight simulator over London, New York and Tokyo."
+config/description="3D dragon flight and city destruction game over London, New York, Tokyo, Dubai and Reykjavik with dynamic weather and retro stage passwords."
 run/main_scene="res://scenes/Main.tscn"
 config/features=PackedStringArray("4.3", "GL Compatibility")
 config/icon="res://icon.svg"
