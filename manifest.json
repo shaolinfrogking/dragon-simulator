@@ -1,0 +1,22 @@
+{
+  "name": "Dragon Simulator",
+  "short_name": "Dragon Sim",
+  "description": "First-person dragon flight and city destruction speedrun simulator over London, New York and Tokyo.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "orientation": "landscape",
+  "background_color": "#0a0c14",
+  "theme_color": "#0a0c14",
+  "icons": [
+    {
+      "src": "index.icon.png",
+      "sizes": "144x144",
+      "type": "image/png"
+    },
+    {
+      "src": "index.apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png"
+    }
+  ]
+}
