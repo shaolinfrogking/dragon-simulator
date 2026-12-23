@@ -1,23 +1,29 @@
 shader_type spatial;
 render_mode unshaded, cull_back;
 
-uniform vec3 base_color : source_color = vec3(1.0, 1.0, 1.0);
 uniform vec3 sun_dir = vec3(-0.6, 0.35, -0.7);
-uniform vec3 sun_color : source_color = vec3(1.0, 0.84, 0.64);
-uniform vec3 ambient_color : source_color = vec3(0.28, 0.33, 0.44);
-uniform vec3 fog_color : source_color = vec3(0.76, 0.56, 0.44);
-uniform float fog_start = 420.0;
-uniform float fog_end = 2700.0;
-uniform float rim_strength = 0.18;
+uniform vec3 sun_color = vec3(1.0, 0.80, 0.54);
+uniform vec3 ambient_color = vec3(0.24, 0.28, 0.38);
+uniform vec3 fog_color = vec3(0.42, 0.40, 0.48);
+uniform float fog_start = 260.0;
+uniform float fog_end = 1950.0;
+uniform float burn_amount = 0.0;
 
 varying vec3 v_world_pos;
 varying vec3 v_world_normal;
 varying vec4 v_color;
 
-float hash21(vec2 p) {
-	p = fract(p * vec2(127.1, 311.7));
-	p += dot(p, p + 34.5);
+float n21(vec2 p) {
+	p = fract(p * vec2(123.34, 456.21));
+	p += dot(p, p + 45.32);
 	return fract(p.x * p.y);
+}
+
+float vnoise(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(n21(i), n21(i + vec2(1.0, 0.0)), f.x), mix(n21(i + vec2(0.0, 1.0)), n21(i + vec2(1.0, 1.0)), f.x), f.y);
 }
 
 void vertex() {
@@ -28,41 +34,33 @@ void vertex() {
 
 void fragment() {
 	vec3 n = normalize(v_world_normal);
-	vec3 s = normalize(sun_dir);
+	vec3 l = normalize(sun_dir);
 	vec3 view_dir = normalize(CAMERA_POSITION_WORLD - v_world_pos);
 
-	// Procedural photographic micro-grain / stone & concrete weathering
-	vec2 gp = abs(n.y) > 0.6 ? v_world_pos.xz : vec2(v_world_pos.x + v_world_pos.z, v_world_pos.y);
-	float grain = (hash21(floor(gp * 0.45)) - 0.5) * 0.065;
-	float course = sin(v_world_pos.y * 1.45) * 0.025 * (1.0 - abs(n.y));
-	vec3 albedo = clamp(base_color * v_color.rgb + vec3(grain + course), 0.0, 1.0);
+	float grain = vnoise(v_world_pos.xy * 0.15 + v_world_pos.zy * 0.15);
+	float grit = 0.86 + 0.22 * grain;
+	float ao = mix(0.58, 1.06, smoothstep(0.0, 48.0, v_world_pos.y));
 
-	// Ground contact ambient occlusion for realistic grounded architecture
-	float ground_ao = clamp(0.68 + smoothstep(0.0, 26.0, v_world_pos.y) * 0.32, 0.68, 1.0);
+	float ndl = max(dot(n, l), 0.0);
+	float rim = pow(1.0 - max(dot(n, view_dir), 0.0), 3.0);
+	float hemi = 0.5 + 0.5 * n.y;
 
-	// Realistic directional sun + hemisphere sky/ground bounce
-	float ndl = max(dot(n, s), 0.0);
-	float wrap = clamp(dot(n, s) * 0.35 + 0.65, 0.0, 1.0);
-	float hemi = n.y * 0.5 + 0.5;
-	vec3 sky_bounce = mix(ambient_color * 0.58, ambient_color * 1.22, hemi);
+	vec3 shaded = v_color.rgb * grit * (ambient_color * (0.76 + 0.42 * hemi) + sun_color * ndl * 0.95) * ao;
+	shaded += sun_color * rim * 0.16;
 
-	// Subtle specular sheen (metallic/glass/polished stone feel)
-	vec3 hvec = normalize(s + view_dir);
-	float spec = pow(max(dot(n, hvec), 0.0), 28.0) * 0.16;
-	float fres = pow(1.0 - max(dot(n, view_dir), 0.0), 4.0) * rim_strength;
+	float emissive = 1.0 - smoothstep(0.1, 0.6, v_color.a);
+	vec3 col = mix(shaded, v_color.rgb * 1.25, emissive);
 
-	vec3 lit = albedo * (sky_bounce + sun_color * (ndl * 0.85 + wrap * 0.18)) * ground_ao;
-	lit += sun_color * spec + mix(ambient_color, fog_color, 0.55) * fres;
+	if (burn_amount > 0.01) {
+		float fbm = vnoise(v_world_pos.xy * 0.09 + vec2(v_world_pos.z * 0.06, 0.0)) * 0.65
+			+ vnoise(v_world_pos.xz * 0.22 + vec2(0.0, TIME * 0.25)) * 0.35;
+		float flick = 0.82 + 0.18 * sin(TIME * 10.0 + fbm * 14.0);
+		col = mix(col, vec3(0.05, 0.04, 0.04), clamp(burn_amount * 0.68, 0.0, 0.72));
+		float crack = smoothstep(0.52, 0.86, fbm);
+		col += mix(vec3(0.95, 0.26, 0.03), vec3(1.0, 0.74, 0.22), crack) * crack * burn_amount * flick * 1.05;
+	}
 
-	// Vertex alpha < 0.95 encodes self-illumination (clock faces, torches, beacons, pagoda glow)
-	float emissive = 1.0 - clamp(v_color.a, 0.0, 1.0);
-	vec3 col = mix(lit, base_color * v_color.rgb * 1.38, emissive);
-
-	// Realistic exponential Rayleigh aerial perspective fog
 	float dist = length(CAMERA_POSITION_WORLD - v_world_pos);
-	float fog_f = 1.0 - exp(-max(dist - fog_start * 0.45, 0.0) / max(fog_end * 0.52, 1.0));
-	float height_damp = clamp(1.0 - max(v_world_pos.y - 45.0, 0.0) / 560.0, 0.28, 1.0);
-	col = mix(col, fog_color, clamp(fog_f * height_damp * 0.92, 0.0, 0.92));
-
-	ALBEDO = col;
+	float fog_f = 1.0 - exp(-max(dist - fog_start, 0.0) / max(fog_end - fog_start, 1.0));
+	ALBEDO = mix(col, fog_color, clamp(fog_f * 0.90, 0.0, 0.90));
 }

@@ -1,35 +1,34 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, blend_add, depth_draw_never;
 
-uniform float intensity = 1.0;
+uniform sampler2D flame_tex : source_color, filter_linear_mipmap, repeat_enable;
+uniform float intensity = 0.85;
 
 varying vec2 v_uv;
 
 void vertex() {
 	v_uv = UV;
-	float wave = sin(VERTEX.z * 0.65 - TIME * 28.0 + VERTEX.x * 2.5) * 0.30;
-	VERTEX.x += wave * (0.2 + UV.y * 0.8);
-	VERTEX.y += cos(VERTEX.z * 0.75 - TIME * 22.0) * 0.25 * (0.2 + UV.y * 0.8);
+	float wave = sin(VERTEX.y * 0.25 - TIME * 22.0 + VERTEX.x * 1.8) * 0.35;
+	VERTEX.x += wave * (0.15 + UV.y * 0.85);
+	VERTEX.z += cos(VERTEX.y * 0.30 - TIME * 18.0) * 0.30 * (0.15 + UV.y * 0.85);
 }
 
 void fragment() {
-	float t = TIME * 15.0;
-	float n1 = sin(v_uv.x * 22.0 + t) * cos(v_uv.y * 16.0 - t * 1.4);
-	float n2 = sin(v_uv.x * 38.0 - t * 1.9 + v_uv.y * 28.0);
-	float n3 = cos(v_uv.x * 13.0 + v_uv.y * 9.0 - t * 0.9);
-	float turb = clamp((n1 * 0.45 + n2 * 0.35 + n3 * 0.2) * 0.45 + 0.52, 0.0, 1.0);
-
+	vec2 f_uv = vec2(v_uv.x * 2.2 + sin(TIME * 7.0 + v_uv.y * 5.0) * 0.10, v_uv.y * 2.0 - TIME * 3.0);
+	vec4 samp = texture(flame_tex, f_uv);
 	float along = clamp(v_uv.y, 0.0, 1.0);
-	vec3 white_core = vec3(1.0, 0.97, 0.86);
-	vec3 fiery_orange = vec3(1.0, 0.44, 0.05);
-	vec3 crimson_smoke = vec3(0.45, 0.07, 0.02);
 
-	vec3 col = mix(white_core, fiery_orange, smoothstep(0.04, 0.42, along + (1.0 - turb) * 0.18));
-	col = mix(col, crimson_smoke, smoothstep(0.44, 0.96, along));
+	vec3 core = vec3(1.0, 0.90, 0.56);
+	vec3 blaze = vec3(0.98, 0.36, 0.04);
+	vec3 crimson = vec3(0.48, 0.07, 0.01);
 
-	float fade = smoothstep(0.0, 0.06, along) * (1.0 - smoothstep(0.62, 1.0, along));
-	float alpha = fade * (0.45 + 0.55 * turb) * intensity;
+	vec3 col = mix(core, blaze, smoothstep(0.06, 0.42, along));
+	col = mix(col, crimson, smoothstep(0.48, 0.95, along));
+	col = mix(col, samp.rgb, 0.40);
 
-	ALBEDO = col * 1.32;
-	ALPHA = clamp(alpha, 0.0, 0.92);
+	float fade = smoothstep(0.0, 0.10, along) * (1.0 - smoothstep(0.58, 1.0, along));
+	float alpha = fade * (0.28 + 0.52 * samp.a) * intensity;
+
+	ALBEDO = col * 0.88;
+	ALPHA = clamp(alpha, 0.0, 0.68);
 }

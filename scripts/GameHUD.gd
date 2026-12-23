@@ -1,86 +1,57 @@
 class_name GameHUD
 extends CanvasLayer
+## City Burner HUD: Destruction meter (BURNING / DESTROYED %), milestone & landmark callouts,
+## big thumb-friendly v3 mobile controls (240px left thumbstick + bottom-left dynamic capture + huge action buttons).
 
 signal zones_button_pressed
+signal reset_button_pressed
 signal music_toggle_pressed
-
-class SpeedLinesOverlay:
-	extends Control
-	var intensity := 0.0
-	var _t := 0.0
-
-	func _process(delta: float) -> void:
-		if intensity > 0.02:
-			_t += delta * 20.0
-			queue_redraw()
-
-	func _draw() -> void:
-		if intensity <= 0.02:
-			return
-		var sz := size
-		var c := sz * 0.5
-		var max_r := sz.length() * 0.52
-		for i in 24:
-			var ang := TAU * float(i) / 24.0 + sin(_t * 0.3 + float(i)) * 0.04
-			var pulse := 0.5 + 0.5 * sin(_t + float(i) * 1.9)
-			var r0 := max_r * lerpf(0.60, 0.78, pulse)
-			var r1 := max_r * 1.02
-			var dir := Vector2(cos(ang), sin(ang))
-			draw_line(c + dir * r0, c + dir * r1, Color(1.0, 0.96, 0.90, intensity * 0.28 * pulse), 2.0)
+signal next_city_pressed
 
 var dragon: DragonController
-
-var _zone_label: Label
-var _stats_label: Label
-var _alt_label: Label
-var _spd_label: Label
-var _fire_bar: ProgressBar
+var _root: Control
+var _zone_lbl: Label
+var _stats_lbl: Label
+var _dest_fill: ColorRect
+var _alt_spd_lbl: Label
+var _fire_bar_fill: ColorRect
 var _banner_panel: PanelContainer
-var _banner_label: Label
+var _banner_lbl: Label
 var _banner_timer := 0.0
-var _controls_bar: Label
-var _controls_visible := true
-var _speed_lines: SpeedLinesOverlay
+var _hints_lbl: Label
+var _speed_lines: Control
+var _touch_container: Control
+var _touch_btn: Button
 var _music_btn: Button
+var _victory_overlay: Control
+var _victory_title: Label
+var _victory_stats: Label
 
-# Huge, Thumb-Friendly Mobile / Touch Controls
-var _touch_root: Control
+var _stick_outer: Control
+var _stick_knob: Control
+var _stick_touch_idx := -1
+var _stick_origin := Vector2.ZERO
+var _stick_default_origin := Vector2.ZERO
+var _stick_radius := 102.0
 var _touch_enabled := false
-var _touch_toggle_btn: Button
-var _stick_base: Panel
-var _stick_knob: Panel
-var _stick_home_pos := Vector2(40.0, -280.0)
-var _stick_touch_id := -1
-var _stick_center := Vector2.ZERO
-var _stick_radius := 86.0
-
-var _btn_flap: Button
-var _btn_fire: Button
-var _btn_boost: Button
-var _btn_roar: Button
+var _music_on := true
 
 func _ready() -> void:
 	layer = 10
-	_touch_enabled = _detect_touch_device()
+	_touch_enabled = OS.has_feature("mobile") or OS.has_feature("android") or OS.has_feature("ios") or DisplayServer.is_touchscreen_available()
+	if not _touch_enabled and OS.has_feature("web"):
+		var has_touch = JavaScriptBridge.eval("('ontouchstart' in window) || (navigator.maxTouchPoints > 0)", true)
+		if has_touch == true:
+			_touch_enabled = true
 	_build_hud()
-	_build_touch_controls()
 	_update_touch_visibility()
 
-func _detect_touch_device() -> bool:
-	if DisplayServer.is_touchscreen_available():
-		return true
-	if OS.has_feature("web"):
-		var has_touch = JavaScriptBridge.eval("('ontouchstart' in window) || (navigator.maxTouchPoints > 0)")
-		if has_touch:
-			return true
-	return false
-
-func _make_box(bg: Color, border: Color, rad: int = 10, bw: int = 2) -> StyleBoxFlat:
+func _make_style(bg: Color, border: Color, radius: int = 12, bw: int = 2) -> StyleBoxFlat:
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = bg
 	sb.border_color = border
 	sb.set_border_width_all(bw)
-	sb.set_corner_radius_all(rad)
+	sb.set_corner_radius_all(radius)
 	sb.content_margin_left = 14
 	sb.content_margin_right = 14
 	sb.content_margin_top = 8
@@ -88,356 +59,432 @@ func _make_box(bg: Color, border: Color, rad: int = 10, bw: int = 2) -> StyleBox
 	return sb
 
 func _build_hud() -> void:
-	var root := Control.new()
-	root.set_anchors_preset(Control.PRESET_FULL_RECT)
-	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(root)
+	_root = Control.new()
+	_root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_root)
 
-	_speed_lines = SpeedLinesOverlay.new()
+	# Radial dive speed-lines overlay
+	_speed_lines = Control.new()
 	_speed_lines.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_speed_lines.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.add_child(_speed_lines)
+	_speed_lines.draw.connect(_draw_speed_lines)
+	_root.add_child(_speed_lines)
 
-	# Top-Left Zone & Progress Card
-	var tl := PanelContainer.new()
-	tl.position = Vector2(20, 18)
-	tl.add_theme_stylebox_override("panel", _make_box(Color(0.05, 0.07, 0.11, 0.76), Color(0.86, 0.78, 0.62, 0.50), 12, 1))
-	root.add_child(tl)
+	# --- TOP-LEFT: Dramatic Destruction HUD ---
+	var tl_panel := PanelContainer.new()
+	tl_panel.position = Vector2(18, 16)
+	tl_panel.add_theme_stylebox_override("panel", _make_style(Color(0.05, 0.05, 0.08, 0.80), Color(0.95, 0.44, 0.14, 0.65), 12))
+	_root.add_child(tl_panel)
 
-	var tlv := VBoxContainer.new()
-	tlv.add_theme_constant_override("separation", 3)
-	tl.add_child(tlv)
+	var tl_v := VBoxContainer.new()
+	tl_v.add_theme_constant_override("separation", 4)
+	tl_panel.add_child(tl_v)
 
-	_zone_label = Label.new()
-	_zone_label.text = "ENGLAND — LONDON"
-	_zone_label.add_theme_font_size_override("font_size", 19)
-	_zone_label.add_theme_color_override("font_color", Color(0.98, 0.90, 0.72))
-	tlv.add_child(_zone_label)
+	_zone_lbl = Label.new()
+	_zone_lbl.text = "ENGLAND — LONDON"
+	_zone_lbl.add_theme_font_size_override("font_size", 18)
+	_zone_lbl.add_theme_color_override("font_color", Color(1.0, 0.90, 0.72))
+	tl_v.add_child(_zone_lbl)
 
-	_stats_label = Label.new()
-	_stats_label.text = "Orbs 0/24  •  Landmarks 0/5  •  Rings 0/6"
-	_stats_label.add_theme_font_size_override("font_size", 14)
-	_stats_label.add_theme_color_override("font_color", Color(0.86, 0.90, 0.96))
-	tlv.add_child(_stats_label)
+	_stats_lbl = Label.new()
+	_stats_lbl.text = "BURNING 0  •  DESTROYED 0%"
+	_stats_lbl.add_theme_font_size_override("font_size", 14)
+	_stats_lbl.add_theme_color_override("font_color", Color(1.0, 0.68, 0.36))
+	tl_v.add_child(_stats_lbl)
 
-	# Larger, Easy-to-Tap Top-Right MUSIC + TOUCH + ZONES Buttons
-	var tr := HBoxContainer.new()
-	tr.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	tr.offset_left = -360
-	tr.offset_right = -20
-	tr.offset_top = 18
-	tr.offset_bottom = 72
-	tr.alignment = BoxContainer.ALIGNMENT_END
-	tr.add_theme_constant_override("separation", 10)
-	root.add_child(tr)
+	var dest_bg := ColorRect.new()
+	dest_bg.custom_minimum_size = Vector2(246, 10)
+	dest_bg.color = Color(0.14, 0.10, 0.10, 0.95)
+	tl_v.add_child(dest_bg)
+
+	_dest_fill = ColorRect.new()
+	_dest_fill.position = Vector2.ZERO
+	_dest_fill.size = Vector2(0, 10)
+	_dest_fill.color = Color(1.0, 0.38, 0.08)
+	dest_bg.add_child(_dest_fill)
+
+	# --- TOP-RIGHT: Large Thumb-Friendly Action Buttons (♫, RESET, TOUCH, ZONES) ---
+	var tr_h := HBoxContainer.new()
+	tr_h.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	tr_h.offset_left = -465
+	tr_h.offset_top = 16
+	tr_h.offset_right = -18
+	tr_h.offset_bottom = 68
+	tr_h.alignment = BoxContainer.ALIGNMENT_END
+	tr_h.add_theme_constant_override("separation", 10)
+	_root.add_child(tr_h)
 
 	_music_btn = Button.new()
 	_music_btn.text = "♫"
 	_music_btn.custom_minimum_size = Vector2(54, 52)
-	_music_btn.focus_mode = Control.FOCUS_NONE
 	_music_btn.add_theme_font_size_override("font_size", 22)
-	_music_btn.add_theme_stylebox_override("normal", _make_box(Color(0.08, 0.14, 0.12, 0.82), Color(0.42, 0.88, 0.62, 0.70), 12, 2))
+	_music_btn.add_theme_stylebox_override("normal", _make_style(Color(0.08, 0.18, 0.14, 0.86), Color(0.36, 0.88, 0.56, 0.85), 12))
+	_music_btn.add_theme_stylebox_override("hover", _make_style(Color(0.12, 0.28, 0.20, 0.94), Color(0.55, 1.0, 0.72), 12))
 	_music_btn.pressed.connect(func(): music_toggle_pressed.emit())
-	tr.add_child(_music_btn)
+	tr_h.add_child(_music_btn)
 
-	_touch_toggle_btn = Button.new()
-	_touch_toggle_btn.text = "TOUCH"
-	_touch_toggle_btn.custom_minimum_size = Vector2(128, 52)
-	_touch_toggle_btn.focus_mode = Control.FOCUS_NONE
-	_touch_toggle_btn.add_theme_font_size_override("font_size", 17)
-	_touch_toggle_btn.add_theme_stylebox_override("normal", _make_box(Color(0.08, 0.11, 0.18, 0.82), Color(0.55, 0.78, 0.96, 0.68), 12, 2))
-	_touch_toggle_btn.pressed.connect(func():
+	var reset_btn := Button.new()
+	reset_btn.text = "RESET"
+	reset_btn.custom_minimum_size = Vector2(102, 52)
+	reset_btn.add_theme_font_size_override("font_size", 16)
+	reset_btn.add_theme_stylebox_override("normal", _make_style(Color(0.20, 0.08, 0.08, 0.86), Color(0.95, 0.36, 0.22, 0.80), 12))
+	reset_btn.add_theme_stylebox_override("hover", _make_style(Color(0.32, 0.12, 0.10, 0.94), Color(1.0, 0.55, 0.35), 12))
+	reset_btn.pressed.connect(func(): reset_button_pressed.emit())
+	tr_h.add_child(reset_btn)
+
+	_touch_btn = Button.new()
+	_touch_btn.text = "TOUCH"
+	_touch_btn.custom_minimum_size = Vector2(118, 52)
+	_touch_btn.add_theme_font_size_override("font_size", 16)
+	_touch_btn.add_theme_stylebox_override("normal", _make_style(Color(0.08, 0.12, 0.20, 0.86), Color(0.45, 0.72, 1.0, 0.80), 12))
+	_touch_btn.add_theme_stylebox_override("hover", _make_style(Color(0.14, 0.22, 0.36, 0.94), Color(0.65, 0.88, 1.0), 12))
+	_touch_btn.pressed.connect(func():
 		_touch_enabled = not _touch_enabled
 		_update_touch_visibility()
 	)
-	tr.add_child(_touch_toggle_btn)
+	tr_h.add_child(_touch_btn)
 
-	var zbtn := Button.new()
-	zbtn.text = "ZONES"
-	zbtn.custom_minimum_size = Vector2(132, 52)
-	zbtn.focus_mode = Control.FOCUS_NONE
-	zbtn.add_theme_font_size_override("font_size", 17)
-	zbtn.add_theme_stylebox_override("normal", _make_box(Color(0.16, 0.11, 0.08, 0.86), Color(0.95, 0.74, 0.36, 0.85), 12, 2))
-	zbtn.pressed.connect(func(): zones_button_pressed.emit())
-	tr.add_child(zbtn)
+	var zones_btn := Button.new()
+	zones_btn.text = "ZONES"
+	zones_btn.custom_minimum_size = Vector2(124, 52)
+	zones_btn.add_theme_font_size_override("font_size", 16)
+	zones_btn.add_theme_stylebox_override("normal", _make_style(Color(0.18, 0.13, 0.08, 0.88), Color(1.0, 0.78, 0.38, 0.88), 12))
+	zones_btn.add_theme_stylebox_override("hover", _make_style(Color(0.30, 0.21, 0.11, 0.95), Color(1.0, 0.90, 0.56), 12))
+	zones_btn.pressed.connect(func(): zones_button_pressed.emit())
+	tr_h.add_child(zones_btn)
 
-	# Smoothly Fading Floating Toast Banner
+	# --- TOP-CENTER: Dramatic Callout Banner ---
+	var bc := CenterContainer.new()
+	bc.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	bc.offset_top = 74
+	bc.offset_bottom = 132
+	bc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.add_child(bc)
+
 	_banner_panel = PanelContainer.new()
-	_banner_panel.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	_banner_panel.offset_left = -260
-	_banner_panel.offset_right = 260
-	_banner_panel.offset_top = 82
-	_banner_panel.offset_bottom = 136
-	_banner_panel.add_theme_stylebox_override("panel", _make_box(Color(0.08, 0.11, 0.09, 0.88), Color(0.98, 0.78, 0.34, 0.92), 14, 2))
+	_banner_panel.add_theme_stylebox_override("panel", _make_style(Color(0.12, 0.05, 0.04, 0.88), Color(1.0, 0.52, 0.14, 0.95), 14))
 	_banner_panel.visible = false
-	root.add_child(_banner_panel)
+	bc.add_child(_banner_panel)
 
-	_banner_label = Label.new()
-	_banner_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_banner_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_banner_label.add_theme_font_size_override("font_size", 21)
-	_banner_label.add_theme_color_override("font_color", Color(1.0, 0.94, 0.70))
-	_banner_panel.add_child(_banner_label)
+	_banner_lbl = Label.new()
+	_banner_lbl.add_theme_font_size_override("font_size", 22)
+	_banner_lbl.add_theme_color_override("font_color", Color(1.0, 0.90, 0.65))
+	_banner_panel.add_child(_banner_lbl)
 
-	# Compact Bottom-Centre Flight Telemetry & Fire Stamina Bar (Zero overlap with big mobile controls!)
-	var bc := PanelContainer.new()
-	bc.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	bc.offset_left = -180
-	bc.offset_right = 180
-	bc.offset_top = -94
-	bc.offset_bottom = -30
-	bc.add_theme_stylebox_override("panel", _make_box(Color(0.05, 0.07, 0.11, 0.74), Color(0.76, 0.82, 0.86, 0.38), 10, 1))
-	root.add_child(bc)
+	# --- BOTTOM-CENTER: Compact Altitude / Speed / Fire Energy Bar ---
+	var btm := CenterContainer.new()
+	btm.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	btm.offset_top = -98
+	btm.offset_bottom = -28
+	btm.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.add_child(btm)
 
-	var bcv := VBoxContainer.new()
-	bcv.add_theme_constant_override("separation", 6)
-	bc.add_child(bcv)
+	var btm_panel := PanelContainer.new()
+	btm_panel.add_theme_stylebox_override("panel", _make_style(Color(0.05, 0.06, 0.10, 0.78), Color(0.76, 0.82, 0.94, 0.25), 12))
+	btm.add_child(btm_panel)
 
-	var row := HBoxContainer.new()
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_theme_constant_override("separation", 28)
-	bcv.add_child(row)
+	var btm_v := VBoxContainer.new()
+	btm_v.add_theme_constant_override("separation", 5)
+	btm_panel.add_child(btm_v)
 
-	_alt_label = Label.new()
-	_alt_label.text = "ALT 96 m"
-	_alt_label.add_theme_font_size_override("font_size", 15)
-	_alt_label.add_theme_color_override("font_color", Color(0.94, 0.96, 1.0))
-	row.add_child(_alt_label)
-
-	_spd_label = Label.new()
-	_spd_label.text = "SPD 140 km/h"
-	_spd_label.add_theme_font_size_override("font_size", 15)
-	_spd_label.add_theme_color_override("font_color", Color(0.94, 0.96, 1.0))
-	row.add_child(_spd_label)
+	_alt_spd_lbl = Label.new()
+	_alt_spd_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_alt_spd_lbl.text = "ALT 85 m    SPD 180 km/h"
+	_alt_spd_lbl.add_theme_font_size_override("font_size", 15)
+	_alt_spd_lbl.add_theme_color_override("font_color", Color(0.95, 0.96, 1.0))
+	btm_v.add_child(_alt_spd_lbl)
 
 	var fire_row := HBoxContainer.new()
+	fire_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	fire_row.add_theme_constant_override("separation", 8)
-	bcv.add_child(fire_row)
+	btm_v.add_child(fire_row)
 
-	var flbl := Label.new()
-	flbl.text = "FIRE"
-	flbl.add_theme_font_size_override("font_size", 12)
-	flbl.add_theme_color_override("font_color", Color(1.0, 0.68, 0.30))
-	fire_row.add_child(flbl)
+	var fl := Label.new()
+	fl.text = "FIRE"
+	fl.add_theme_font_size_override("font_size", 12)
+	fl.add_theme_color_override("font_color", Color(1.0, 0.64, 0.22))
+	fire_row.add_child(fl)
 
-	_fire_bar = ProgressBar.new()
-	_fire_bar.min_value = 0.0
-	_fire_bar.max_value = 100.0
-	_fire_bar.value = 100.0
-	_fire_bar.show_percentage = false
-	_fire_bar.custom_minimum_size = Vector2(260, 12)
-	_fire_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var fill_sb := StyleBoxFlat.new()
-	fill_sb.bg_color = Color(0.98, 0.46, 0.12, 0.95)
-	fill_sb.set_corner_radius_all(5)
-	var bg_sb := StyleBoxFlat.new()
-	bg_sb.bg_color = Color(0.14, 0.14, 0.18, 0.85)
-	bg_sb.set_corner_radius_all(5)
-	_fire_bar.add_theme_stylebox_override("fill", fill_sb)
-	_fire_bar.add_theme_stylebox_override("background", bg_sb)
-	fire_row.add_child(_fire_bar)
+	var bar_bg := ColorRect.new()
+	bar_bg.custom_minimum_size = Vector2(280, 12)
+	bar_bg.color = Color(0.14, 0.12, 0.16, 0.92)
+	fire_row.add_child(bar_bg)
 
-	_controls_bar = Label.new()
-	_controls_bar.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	_controls_bar.offset_left = -460
-	_controls_bar.offset_right = 460
-	_controls_bar.offset_top = -24
-	_controls_bar.offset_bottom = -2
-	_controls_bar.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_controls_bar.text = "Mouse / WASD Steer  •  Space Flap  •  Shift Dive Boost  •  Click / F Fire  •  R Roar  •  1/2/3 Zones  •  H Hide Hints"
-	_controls_bar.add_theme_font_size_override("font_size", 12)
-	_controls_bar.add_theme_color_override("font_color", Color(0.78, 0.82, 0.88, 0.85))
-	root.add_child(_controls_bar)
+	_fire_bar_fill = ColorRect.new()
+	_fire_bar_fill.position = Vector2.ZERO
+	_fire_bar_fill.size = Vector2(280, 12)
+	_fire_bar_fill.color = Color(1.0, 0.44, 0.08)
+	bar_bg.add_child(_fire_bar_fill)
+
+	# Desktop Controls Hint
+	_hints_lbl = Label.new()
+	_hints_lbl.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	_hints_lbl.offset_top = -24
+	_hints_lbl.offset_bottom = -4
+	_hints_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_hints_lbl.text = "Mouse / WASD Steer  •  Space Flap  •  Shift Dive Boost  •  Click / F Dragon Fire  •  R Roar Blast  •  1/2/3 Cities  •  H Hide Hints"
+	_hints_lbl.add_theme_font_size_override("font_size", 12)
+	_hints_lbl.add_theme_color_override("font_color", Color(0.84, 0.88, 0.96, 0.72))
+	_root.add_child(_hints_lbl)
+
+	_build_touch_controls()
+	_build_victory_overlay()
 
 func _build_touch_controls() -> void:
-	_touch_root = Control.new()
-	_touch_root.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_touch_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(_touch_root)
+	_touch_container = Control.new()
+	_touch_container.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_touch_container.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.add_child(_touch_container)
 
-	# HUGE 240x240 Left Virtual Thumbstick with Crisp Rim & Directional Arrows!
-	_stick_base = Panel.new()
-	_stick_base.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-	_stick_base.offset_left = 40
-	_stick_base.offset_top = -280
-	_stick_base.offset_right = 280
-	_stick_base.offset_bottom = -40
-	_stick_base.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var sbase := StyleBoxFlat.new()
-	sbase.bg_color = Color(0.06, 0.10, 0.12, 0.50)
-	sbase.border_color = Color(0.96, 0.88, 0.68, 0.82)
-	sbase.set_border_width_all(4)
-	sbase.set_corner_radius_all(120)
-	_stick_base.add_theme_stylebox_override("panel", sbase)
-	_touch_root.add_child(_stick_base)
+	# HUGE 240x240 Left Virtual Thumbstick
+	_stick_outer = Control.new()
+	_stick_outer.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	_stick_outer.offset_left = 36
+	_stick_outer.offset_top = -276
+	_stick_outer.offset_right = 276
+	_stick_outer.offset_bottom = -36
+	_stick_outer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_stick_outer.draw.connect(func():
+		var c := Vector2(120, 120)
+		_stick_outer.draw_circle(c, 114, Color(0.04, 0.06, 0.12, 0.56))
+		_stick_outer.draw_arc(c, 114, 0.0, TAU, 56, Color(1.0, 0.88, 0.62, 0.86), 3.5)
+		_stick_outer.draw_arc(c, 68, 0.0, TAU, 40, Color(1.0, 0.88, 0.62, 0.22), 1.5)
+		var ar := Color(1.0, 0.90, 0.66, 0.52)
+		_stick_outer.draw_colored_polygon(PackedVector2Array([c + Vector2(0, -98), c + Vector2(-9, -84), c + Vector2(9, -84)]), ar)
+		_stick_outer.draw_colored_polygon(PackedVector2Array([c + Vector2(0,  98), c + Vector2(-9,  84), c + Vector2(9,  84)]), ar)
+		_stick_outer.draw_colored_polygon(PackedVector2Array([c + Vector2(-98, 0), c + Vector2(-84, -9), c + Vector2(-84, 9)]), ar)
+		_stick_outer.draw_colored_polygon(PackedVector2Array([c + Vector2( 98, 0), c + Vector2( 84, -9), c + Vector2( 84, 9)]), ar)
+	)
+	_touch_container.add_child(_stick_outer)
 
-	# Subtle directional arrow guides inside the outer ring
-	var arrows := [
-		["▲", Vector2(106, 10)],
-		["▼", Vector2(106, 200)],
-		["◀", Vector2(12, 104)],
-		["▶", Vector2(204, 104)],
-	]
-	for ar in arrows:
-		var al := Label.new()
-		al.text = ar[0]
-		al.position = ar[1]
-		al.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		al.add_theme_font_size_override("font_size", 22)
-		al.add_theme_color_override("font_color", Color(0.96, 0.88, 0.68, 0.55))
-		_stick_base.add_child(al)
-
-	# BIG 96x96 Inner Thumb Knob
-	_stick_knob = Panel.new()
-	_stick_knob.size = Vector2(96, 96)
+	_stick_knob = Control.new()
 	_stick_knob.position = Vector2(72, 72)
+	_stick_knob.size = Vector2(96, 96)
 	_stick_knob.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var sknob := StyleBoxFlat.new()
-	sknob.bg_color = Color(0.96, 0.82, 0.52, 0.88)
-	sknob.border_color = Color(1.0, 0.98, 0.92, 0.95)
-	sknob.set_border_width_all(3)
-	sknob.set_corner_radius_all(48)
-	_stick_knob.add_theme_stylebox_override("panel", sknob)
-	_stick_base.add_child(_stick_knob)
+	_stick_knob.draw.connect(func():
+		_stick_knob.draw_circle(Vector2(48, 48), 46, Color(1.0, 0.82, 0.44, 0.78))
+		_stick_knob.draw_arc(Vector2(48, 48), 46, 0.0, TAU, 36, Color(1.0, 0.96, 0.82, 0.95), 3.0)
+	)
+	_stick_outer.add_child(_stick_knob)
 
-	# HUGE Right-Hand Action Buttons (FIRE 136px, FLAP 120px, BOOST 104px, ROAR 96px)
-	_btn_fire  = _make_round_touch_btn("FIRE",  Vector2(-168, -172), 136, 22, Color(0.88, 0.30, 0.08, 0.84), Color(1.0, 0.80, 0.36))
-	_btn_flap  = _make_round_touch_btn("FLAP",  Vector2(-312, -148), 120, 20, Color(0.12, 0.44, 0.72, 0.82), Color(0.64, 0.92, 1.0))
-	_btn_boost = _make_round_touch_btn("BOOST", Vector2(-152, -296), 104, 18, Color(0.14, 0.56, 0.38, 0.82), Color(0.56, 0.98, 0.76))
-	_btn_roar  = _make_round_touch_btn("ROAR",  Vector2(-282, -268),  96, 17, Color(0.54, 0.20, 0.48, 0.82), Color(0.98, 0.68, 0.90))
+	# HUGE Ergonomic Right-Hand Action Buttons
+	var fire_btn := _make_round_btn("FIRE", 136, Color(0.92, 0.30, 0.06, 0.88), Color(1.0, 0.78, 0.42), 24)
+	fire_btn.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	fire_btn.offset_left = -168; fire_btn.offset_top = -170; fire_btn.offset_right = -32; fire_btn.offset_bottom = -34
+	fire_btn.button_down.connect(func():
+		if dragon: dragon.touch_fire = true
+	)
+	fire_btn.button_up.connect(func():
+		if dragon: dragon.touch_fire = false
+	)
+	_touch_container.add_child(fire_btn)
 
-	_btn_flap.button_down.connect(func():
-		if dragon:
-			dragon.touch_mode = true
-			dragon.trigger_flap()
+	var flap_btn := _make_round_btn("FLAP", 120, Color(0.10, 0.46, 0.78, 0.86), Color(0.68, 0.90, 1.0), 21)
+	flap_btn.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	flap_btn.offset_left = -312; flap_btn.offset_top = -148; flap_btn.offset_right = -192; flap_btn.offset_bottom = -28
+	flap_btn.pressed.connect(func():
+		if dragon: dragon.trigger_flap()
 	)
-	_btn_roar.button_down.connect(func():
-		if dragon:
-			dragon.touch_mode = true
-			dragon.trigger_roar()
-	)
-	_btn_fire.button_down.connect(func():
-		if dragon:
-			dragon.touch_mode = true
-			dragon.touch_fire = true
-	)
-	_btn_fire.button_up.connect(func():
-		if dragon:
-			dragon.touch_fire = false
-	)
-	_btn_boost.button_down.connect(func():
-		if dragon:
-			dragon.touch_mode = true
-			dragon.touch_boost = true
-	)
-	_btn_boost.button_up.connect(func():
-		if dragon:
-			dragon.touch_boost = false
-	)
+	_touch_container.add_child(flap_btn)
 
-func _make_round_touch_btn(lbl: String, offset: Vector2, diam: float, font_sz: int, bg: Color, border: Color) -> Button:
-	var b := Button.new()
-	b.text = lbl
-	b.focus_mode = Control.FOCUS_NONE
-	b.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	b.offset_left = offset.x
-	b.offset_top = offset.y
-	b.offset_right = offset.x + diam
-	b.offset_bottom = offset.y + diam
-	b.add_theme_font_size_override("font_size", font_sz)
-	b.add_theme_color_override("font_color", Color.WHITE)
-	var rad := int(diam * 0.5)
-	b.add_theme_stylebox_override("normal", _make_box(bg, border, rad, 3))
-	b.add_theme_stylebox_override("hover", _make_box(bg, Color.WHITE, rad, 3))
-	b.add_theme_stylebox_override("pressed", _make_box(border, Color.WHITE, rad, 4))
-	_touch_root.add_child(b)
-	return b
+	var boost_btn := _make_round_btn("BOOST", 104, Color(0.10, 0.58, 0.38, 0.86), Color(0.60, 1.0, 0.76), 18)
+	boost_btn.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	boost_btn.offset_left = -152; boost_btn.offset_top = -298; boost_btn.offset_right = -48; boost_btn.offset_bottom = -194
+	boost_btn.button_down.connect(func():
+		if dragon: dragon.touch_boost = true
+	)
+	boost_btn.button_up.connect(func():
+		if dragon: dragon.touch_boost = false
+	)
+	_touch_container.add_child(boost_btn)
+
+	var roar_btn := _make_round_btn("ROAR", 96, Color(0.60, 0.16, 0.48, 0.86), Color(1.0, 0.68, 0.92), 18)
+	roar_btn.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	roar_btn.offset_left = -282; roar_btn.offset_top = -270; roar_btn.offset_right = -186; roar_btn.offset_bottom = -174
+	roar_btn.pressed.connect(func():
+		if dragon: dragon.trigger_roar()
+	)
+	_touch_container.add_child(roar_btn)
+
+func _make_round_btn(label: String, diameter: int, bg: Color, border: Color, font_sz: int = 18) -> Button:
+	var btn := Button.new()
+	btn.text = label
+	btn.custom_minimum_size = Vector2(diameter, diameter)
+	btn.add_theme_font_size_override("font_size", font_sz)
+	btn.add_theme_color_override("font_color", Color(1.0, 0.98, 0.94))
+	var r := diameter / 2
+	btn.add_theme_stylebox_override("normal", _make_style(bg, border, r, 3))
+	btn.add_theme_stylebox_override("hover", _make_style(bg.lightened(0.14), Color.WHITE, r, 3))
+	btn.add_theme_stylebox_override("pressed", _make_style(bg.lightened(0.28), Color.WHITE, r, 4))
+	btn.focus_mode = Control.FOCUS_NONE
+	return btn
 
 func _update_touch_visibility() -> void:
-	if _touch_root:
-		_touch_root.visible = _touch_enabled
-	if _controls_bar:
-		_controls_bar.visible = _controls_visible and not _touch_enabled
-	if _touch_toggle_btn:
-		_touch_toggle_btn.text = "TOUCH ON" if _touch_enabled else "TOUCH"
+	if _touch_container:
+		_touch_container.visible = _touch_enabled
+	if _hints_lbl:
+		_hints_lbl.visible = not _touch_enabled
+	if _touch_btn:
+		_touch_btn.text = "TOUCH ON" if _touch_enabled else "TOUCH"
 	if dragon:
 		dragon.touch_mode = _touch_enabled
+		if _touch_enabled:
+			Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
 
-func set_music_state(playing: bool) -> void:
+func set_music_state(on: bool) -> void:
+	_music_on = on
 	if _music_btn:
-		_music_btn.text = "♫" if playing else "✕♫"
+		_music_btn.text = "♫" if on else "✕"
 
 func _input(event: InputEvent) -> void:
 	if not visible:
 		return
+	if event is InputEventKey and event.pressed and not event.echo and (event as InputEventKey).keycode == KEY_H:
+		if _hints_lbl:
+			_hints_lbl.visible = not _hints_lbl.visible
+	if not _touch_enabled or dragon == null:
+		return
+
+	var vp_size := get_viewport().get_visible_rect().size
 	if event is InputEventScreenTouch:
-		if not _touch_enabled:
-			_touch_enabled = true
-			_update_touch_visibility()
 		var st := event as InputEventScreenTouch
-		var vp_size := get_viewport().get_visible_rect().size
-		# Full bottom-left quadrant (45% width x 55% height) dynamic touch capture!
-		if st.pressed and _stick_touch_id == -1 and st.position.x < vp_size.x * 0.45 and st.position.y > vp_size.y * 0.45:
-			_stick_touch_id = st.index
-			# Dynamically recenter the thumbstick smoothly where the player's thumb landed
-			var cx := clampf(st.position.x, 130.0, vp_size.x * 0.36)
-			var cy := clampf(st.position.y, vp_size.y * 0.52, vp_size.y - 130.0)
-			_stick_center = Vector2(cx, cy)
-			_stick_base.offset_left = cx - 120.0
-			_stick_base.offset_right = cx + 120.0
-			_stick_base.offset_top = (cy - vp_size.y) - 120.0
-			_stick_base.offset_bottom = (cy - vp_size.y) + 120.0
-			_update_stick(st.position)
-		elif not st.pressed and st.index == _stick_touch_id:
-			_stick_touch_id = -1
-			_reset_stick()
+		if st.pressed:
+			if _stick_touch_idx == -1 and st.position.x < vp_size.x * 0.45 and st.position.y > vp_size.y * 0.42:
+				_stick_touch_idx = st.index
+				_stick_default_origin = _stick_outer.global_position + Vector2(120, 120)
+				_stick_origin = st.position
+				_update_stick(st.position)
+		elif st.index == _stick_touch_idx:
+			_stick_touch_idx = -1
+			dragon.touch_steer = Vector2.ZERO
+			_stick_knob.position = Vector2(72, 72)
 	elif event is InputEventScreenDrag:
 		var sd := event as InputEventScreenDrag
-		if sd.index == _stick_touch_id:
+		if sd.index == _stick_touch_idx:
 			_update_stick(sd.position)
-	elif event is InputEventKey and event.pressed and not event.echo:
-		if (event as InputEventKey).keycode == KEY_H:
-			_controls_visible = not _controls_visible
-			_update_touch_visibility()
+func _build_victory_overlay() -> void:
+	_victory_overlay = Control.new()
+	_victory_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_victory_overlay.visible = false
+	_root.add_child(_victory_overlay)
+
+	var bg := ColorRect.new()
+	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	bg.color = Color(0.04, 0.02, 0.02, 0.72)
+	_victory_overlay.add_child(bg)
+
+	var cc := CenterContainer.new()
+	cc.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_victory_overlay.add_child(cc)
+
+	var card := PanelContainer.new()
+	card.add_theme_stylebox_override("panel", _make_style(Color(0.09, 0.05, 0.04, 0.94), Color(1.0, 0.56, 0.16, 0.95), 18, 3))
+	cc.add_child(card)
+
+	var vb := VBoxContainer.new()
+	vb.alignment = BoxContainer.ALIGNMENT_CENTER
+	vb.add_theme_constant_override("separation", 18)
+	card.add_child(vb)
+
+	_victory_title = Label.new()
+	_victory_title.text = "CITY REDUCED TO ASHES"
+	_victory_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_victory_title.add_theme_font_size_override("font_size", 42)
+	_victory_title.add_theme_color_override("font_color", Color(1.0, 0.84, 0.44))
+	vb.add_child(_victory_title)
+
+	_victory_stats = Label.new()
+	_victory_stats.text = "Time 00:00  •  0 Structures Destroyed"
+	_victory_stats.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_victory_stats.add_theme_font_size_override("font_size", 20)
+	_victory_stats.add_theme_color_override("font_color", Color(0.96, 0.90, 0.82))
+	vb.add_child(_victory_stats)
+
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 18)
+	vb.add_child(row)
+
+	var next_btn := Button.new()
+	next_btn.text = "NEXT CITY"
+	next_btn.custom_minimum_size = Vector2(210, 62)
+	next_btn.add_theme_font_size_override("font_size", 20)
+	next_btn.add_theme_stylebox_override("normal", _make_style(Color(0.76, 0.28, 0.06, 0.95), Color(1.0, 0.82, 0.42), 14, 3))
+	next_btn.add_theme_stylebox_override("hover", _make_style(Color(0.92, 0.36, 0.08, 1.0), Color.WHITE, 14, 3))
+	next_btn.pressed.connect(func(): next_city_pressed.emit())
+	row.add_child(next_btn)
+
+	var again_btn := Button.new()
+	again_btn.text = "PLAY AGAIN"
+	again_btn.custom_minimum_size = Vector2(210, 62)
+	again_btn.add_theme_font_size_override("font_size", 20)
+	again_btn.add_theme_stylebox_override("normal", _make_style(Color(0.14, 0.16, 0.24, 0.95), Color(0.68, 0.80, 1.0), 14, 3))
+	again_btn.add_theme_stylebox_override("hover", _make_style(Color(0.22, 0.26, 0.38, 1.0), Color.WHITE, 14, 3))
+	again_btn.pressed.connect(func(): reset_button_pressed.emit())
+	row.add_child(again_btn)
+
+func show_victory(title: String, stats_text: String) -> void:
+	if _victory_title: _victory_title.text = title
+	if _victory_stats: _victory_stats.text = stats_text
+	if _victory_overlay: _victory_overlay.visible = true
+	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
+
+func hide_victory() -> void:
+	if _victory_overlay: _victory_overlay.visible = false
 
 func _update_stick(pos: Vector2) -> void:
-	var delta := pos - _stick_center
+	var delta := pos - _stick_origin
 	if delta.length() > _stick_radius:
 		delta = delta.normalized() * _stick_radius
-	_stick_knob.position = (_stick_base.size * 0.5) - (_stick_knob.size * 0.5) + delta
-	if dragon:
-		dragon.touch_steer = delta / _stick_radius
+	var norm := delta / _stick_radius
+	dragon.touch_steer = Vector2(norm.x, -norm.y)
+	_stick_knob.position = Vector2(72, 72) + delta * 0.68
 
-func _reset_stick() -> void:
-	# Snap cleanly back to bottom-left resting home position
-	_stick_base.offset_left = _stick_home_pos.x
-	_stick_base.offset_right = _stick_home_pos.x + 240.0
-	_stick_base.offset_top = _stick_home_pos.y
-	_stick_base.offset_bottom = _stick_home_pos.y + 240.0
-	_stick_knob.position = (_stick_base.size * 0.5) - (_stick_knob.size * 0.5)
-	if dragon:
-		dragon.touch_steer = Vector2.ZERO
+func set_zone_stats(zone_name: String, burning: int, destroyed_pct: int) -> void:
+	if _zone_lbl:
+		_zone_lbl.text = zone_name.to_upper()
+	if _stats_lbl:
+		_stats_lbl.text = "BURNING %d  •  DESTROYED %d%%" % [burning, destroyed_pct]
+	if _dest_fill:
+		_dest_fill.size.x = 246.0 * clampf(float(destroyed_pct) / 100.0, 0.0, 1.0)
+		_dest_fill.color = Color(1.0, 0.56, 0.12).lerp(Color(0.95, 0.14, 0.08), clampf(float(destroyed_pct) / 100.0, 0.0, 1.0))
 
-func set_zone_info(zone_name: String, orbs_done: int, orbs_total: int, lm_done: int, lm_total: int, rings_done: int, rings_total: int, score: int) -> void:
-	_zone_label.text = zone_name.to_upper()
-	_stats_label.text = "Orbs %d/%d  •  Landmarks %d/%d  •  Rings %d/%d  •  Score %d" % [orbs_done, orbs_total, lm_done, lm_total, rings_done, rings_total, score]
+func show_banner(text: String, duration: float = 3.2) -> void:
+	if _banner_lbl and _banner_panel:
+		_banner_lbl.text = text
+		_banner_panel.visible = true
+		_banner_panel.modulate.a = 1.0
+		_banner_timer = duration
 
-func show_banner(msg: String) -> void:
-	_banner_label.text = msg
-	_banner_panel.modulate.a = 1.0
-	_banner_panel.visible = true
-	_banner_timer = 3.0
+func _draw_speed_lines() -> void:
+	if dragon == null or not dragon.active:
+		return
+	var ratio := clampf((dragon.speed - 76.0) / 56.0, 0.0, 1.0)
+	if ratio <= 0.02:
+		return
+	var sz := _speed_lines.size
+	var c := sz * 0.5
+	var rad := sz.length() * 0.52
+	var col := Color(1.0, 0.88, 0.68, ratio * 0.24)
+	for i in 22:
+		var a := float(i) * (TAU / 22.0) + sin(Time.get_ticks_msec() * 0.004 + float(i)) * 0.04
+		var p1 := c + Vector2(cos(a), sin(a)) * (rad * (0.64 - ratio * 0.14))
+		var p2 := c + Vector2(cos(a), sin(a)) * (rad * 1.05)
+		_speed_lines.draw_line(p1, p2, col, 2.0)
 
 func _process(delta: float) -> void:
 	if _banner_timer > 0.0:
 		_banner_timer -= delta
-		if _banner_timer < 0.65:
-			_banner_panel.modulate.a = clampf(_banner_timer / 0.65, 0.0, 1.0)
-		if _banner_timer <= 0.0:
+		if _banner_panel:
+			_banner_panel.modulate.a = clampf(_banner_timer * 1.5, 0.0, 1.0)
+		if _banner_timer <= 0.0 and _banner_panel:
 			_banner_panel.visible = false
-	if dragon and dragon.active:
-		_alt_label.text = "ALT %d m" % int(round(dragon.global_position.y))
-		_spd_label.text = "SPD %d km/h" % int(round(dragon.speed * 1.85))
-		_fire_bar.value = dragon.fire_stamina * 100.0
-		if _speed_lines:
-			_speed_lines.intensity = clampf((dragon.speed_ratio - 0.52) * 2.3, 0.0, 1.0)
+	if dragon == null:
+		return
+	var alt := int(round(dragon.position.y))
+	var kmh := int(round(dragon.speed * 3.1))
+	_alt_spd_lbl.text = "ALT %d m    SPD %d km/h" % [alt, kmh]
+	_fire_bar_fill.size.x = 280.0 * clampf(dragon.fire_energy, 0.0, 1.0)
+	_fire_bar_fill.color = Color(1.0, 0.72, 0.18) if dragon.is_firing else Color(1.0, 0.42, 0.08)
+	_speed_lines.queue_redraw()

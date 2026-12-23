@@ -1,80 +1,93 @@
 shader_type spatial;
 render_mode unshaded, cull_back;
 
+uniform sampler2D albedo_tex : source_color, filter_linear_mipmap, repeat_enable;
+uniform sampler2D emit_tex : source_color, filter_linear_mipmap, repeat_enable;
 uniform vec3 sun_dir = vec3(-0.6, 0.35, -0.7);
-uniform vec3 sun_color : source_color = vec3(1.0, 0.82, 0.60);
-uniform vec3 ambient_color : source_color = vec3(0.20, 0.25, 0.38);
-uniform vec3 fog_color : source_color = vec3(0.76, 0.56, 0.44);
-uniform vec3 window_color_a : source_color = vec3(1.0, 0.84, 0.54);
-uniform vec3 window_color_b : source_color = vec3(0.68, 0.88, 1.0);
-uniform vec3 street_uplight : source_color = vec3(1.0, 0.68, 0.34);
-uniform float window_density = 0.52;
-uniform float fog_start = 400.0;
-uniform float fog_end = 2550.0;
+uniform vec3 sun_color = vec3(1.0, 0.78, 0.52);
+uniform vec3 ambient_color = vec3(0.20, 0.25, 0.36);
+uniform vec3 fog_color = vec3(0.42, 0.40, 0.48);
+uniform vec3 street_uplight = vec3(1.0, 0.62, 0.26);
+uniform float tex_scale = 0.032;
+uniform float fog_start = 260.0;
+uniform float fog_end = 1950.0;
 
 varying vec3 v_world_pos;
 varying vec3 v_world_normal;
-varying vec4 v_color;
+varying vec3 v_tint;
+varying vec4 v_burn;
 
-float hash21(vec2 p) {
-	p = fract(p * vec2(127.1, 311.7));
-	p += dot(p, p + 34.5);
+float n21(vec2 p) {
+	p = fract(p * vec2(123.34, 456.21));
+	p += dot(p, p + 45.32);
 	return fract(p.x * p.y);
+}
+
+float vnoise(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	float a = n21(i);
+	float b = n21(i + vec2(1.0, 0.0));
+	float c = n21(i + vec2(0.0, 1.0));
+	float d = n21(i + vec2(1.0, 1.0));
+	return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
 }
 
 void vertex() {
 	v_world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	v_world_normal = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
-	v_color = COLOR;
+	v_tint = COLOR.rgb;
+	v_burn = INSTANCE_CUSTOM;
 }
 
 void fragment() {
 	vec3 n = normalize(v_world_normal);
-	vec3 s = normalize(sun_dir);
+	vec3 l = normalize(sun_dir);
 	vec3 view_dir = normalize(CAMERA_POSITION_WORLD - v_world_pos);
 
-	// Crisp sunlit vs shadowed face contrast
-	float ndl = max(dot(n, s), 0.0);
-	float ao = clamp(0.56 + smoothstep(0.0, 28.0, v_world_pos.y) * 0.44, 0.56, 1.0);
-	float bldg_id = hash21(floor(v_world_pos.xz * 0.04));
-	float is_glass_tower = step(0.38, bldg_id);
+	float is_roof = step(0.68, abs(n.y));
+	float use_x = step(abs(n.x), abs(n.z));
+	vec2 f_uv = vec2(mix(v_world_pos.z, v_world_pos.x, use_x), -v_world_pos.y) * tex_scale;
+	f_uv.x += v_burn.g * 3.7;
 
-	vec3 wall_col = v_color.rgb * (ambient_color * 0.92 + sun_color * (ndl * 0.95 + 0.08)) * ao;
+	vec3 tex_alb = texture(albedo_tex, f_uv).rgb;
+	vec3 tex_em = texture(emit_tex, f_uv).rgb;
 
-	if (abs(n.y) < 0.5 && v_world_pos.y > 3.5) {
-		float horiz = abs(n.x) > 0.5 ? v_world_pos.z : v_world_pos.x;
-		vec2 cell = vec2(horiz * 0.60, v_world_pos.y * 0.46);
-		vec2 id = floor(cell);
-		vec2 f = fract(cell);
+	vec3 roof_col = vec3(0.14, 0.15, 0.18);
+	vec3 base = mix(tex_alb * mix(vec3(1.0), v_tint * 1.65, 0.42), roof_col, is_roof);
 
-		// Crisp architectural mullions & horizontal floor-slab bands
-		float pane = step(0.13, f.x) * step(f.x, 0.87) * step(0.20, f.y) * step(f.y, 0.82);
+	float ao = mix(0.46, 1.08, smoothstep(0.0, 58.0, v_world_pos.y));
+	float ndl = max(dot(n, l), 0.0);
+	float sky_hemi = 0.5 + 0.5 * n.y;
+	vec3 lit = base * (ambient_color * (0.72 + 0.45 * sky_hemi) + sun_color * ndl * 0.92) * ao;
 
-		// Dramatic golden-hour / twilight sky reflection across glass curtain walls
-		float fres = pow(1.0 - max(dot(n, view_dir), 0.0), 2.5);
-		vec3 hvec = normalize(s + view_dir);
-		float sun_glint = pow(max(dot(n, hvec), 0.0), 32.0) * (0.36 + 0.55 * is_glass_tower);
-		vec3 sky_refl = mix(ambient_color * 1.25, fog_color * 1.28, clamp(fres * 0.82 + 0.16, 0.0, 1.0));
-		wall_col = mix(wall_col, mix(wall_col * 0.58, sky_refl, 0.40 + 0.38 * is_glass_tower) + sun_color * sun_glint, pane);
+	float fres = pow(1.0 - max(dot(n, view_dir), 0.0), 3.0);
+	vec3 refl_col = mix(fog_color * 0.85, sun_color * 0.92, pow(max(dot(reflect(-view_dir, n), l), 0.0), 4.0));
+	lit = mix(lit, refl_col, fres * (1.0 - is_roof) * 0.32);
 
-		// Varied warm tungsten / cool white interior window clusters
-		float floor_occ = hash21(vec2(id.y, bldg_id * 53.0));
-		float room_r = hash21(id + floor(v_world_pos.xz * 0.035));
-		float lit_mask = step(1.0 - window_density * (0.45 + floor_occ * 0.80), room_r) * pane;
-		float tone = hash21(id * 2.1 + vec2(3.7, 9.2));
-		vec3 wcol = mix(window_color_a, window_color_b, step(0.68, tone));
-		float bright = 0.72 + 0.56 * hash21(id * 3.7);
-		float blind = mix(0.68, 1.15, f.y);
-		wall_col = mix(wall_col, wcol * bright * blind, lit_mask * 0.88);
+	float uplight = exp(-max(v_world_pos.y, 0.0) * 0.036) * (1.0 - is_roof);
+	lit += street_uplight * uplight * 0.14;
 
-		// Warm street-level bounce uplight near base
-		wall_col += street_uplight * exp(-v_world_pos.y * 0.06) * 0.34;
-	} else if (n.y > 0.5) {
-		wall_col *= 0.68;
-		wall_col += sun_color * ndl * 0.12;
+	float burn = clamp(v_burn.r, 0.0, 1.0);
+	float alive_win = (1.0 - burn * 0.90) * (1.0 - is_roof);
+	lit += tex_em * alive_win * 0.95;
+
+	// Organic realistic Skyrim charring & glowing shattered-window infernos (NO checkerboard!)
+	if (burn > 0.01) {
+		float fbm = vnoise(f_uv * 2.8) * 0.65 + vnoise(f_uv * 7.5 + vec2(0.0, TIME * 0.35)) * 0.35;
+		float flick = 0.82 + 0.18 * sin(TIME * 9.5 + fbm * 12.0 + v_burn.g * 23.0);
+		vec3 soot = vec3(0.04, 0.035, 0.035);
+		lit = mix(lit, soot, clamp(burn * (0.72 + 0.25 * fbm), 0.0, 0.92));
+
+		float win_lum = dot(tex_em, vec3(0.35, 0.35, 0.30));
+		float blaze_mask = smoothstep(0.46, 0.84, fbm) * 0.55 + win_lum * 0.95;
+		float active_fire = (1.0 - v_burn.b * 0.65) * burn;
+		vec3 ember = mix(vec3(0.95, 0.24, 0.02), vec3(1.0, 0.76, 0.22), clamp(blaze_mask * flick, 0.0, 1.0));
+		lit += ember * blaze_mask * active_fire * flick * 1.15;
 	}
 
 	float dist = length(CAMERA_POSITION_WORLD - v_world_pos);
-	float fog_f = 1.0 - exp(-max(dist - fog_start * 0.42, 0.0) / max(fog_end * 0.50, 1.0));
-	ALBEDO = mix(wall_col, fog_color, clamp(fog_f * 0.93, 0.0, 0.93));
+	float fog_f = 1.0 - exp(-max(dist - fog_start, 0.0) / max(fog_end - fog_start, 1.0));
+	ALBEDO = mix(lit, fog_color, clamp(fog_f * 0.90, 0.0, 0.90));
 }

@@ -9,10 +9,10 @@ static func build() -> Dictionary:
 		"sun_dir": Vector3(-0.76, 0.18, -0.62).normalized(),
 		"sun_color": Color(1.0, 0.70, 0.56),
 		"ambient_color": Color(0.22, 0.24, 0.38),
-		"fog_color": Color(0.46, 0.34, 0.44),
-		"zenith_color": Color(0.05, 0.08, 0.18),
-		"mid_color": Color(0.18, 0.19, 0.33),
-		"horizon_color": Color(0.74, 0.42, 0.42),
+		"fog_color": Color(0.32, 0.25, 0.39),
+		"zenith_color": Color(0.03, 0.05, 0.14),
+		"mid_color": Color(0.15, 0.15, 0.29),
+		"horizon_color": Color(0.64, 0.34, 0.38),
 		"nadir_color": Color(0.04, 0.05, 0.10),
 		"water_deep": Color(0.025, 0.05, 0.10),
 		"water_shallow": Color(0.07, 0.11, 0.19),
@@ -25,13 +25,19 @@ static func build() -> Dictionary:
 		"cloud_top": Color(0.92, 0.74, 0.72),
 		"cloud_bottom": Color(0.24, 0.22, 0.34),
 		"star_intensity": 0.42,
-		"fog_start": 500.0,
-		"fog_end": 3000.0,
+		"fog_start": 240.0,
+		"fog_end": 1950.0,
+		"water_reflect": Color(0.56, 0.30, 0.48),
+		"albedo_tex": "res://assets/textures/tokyo_tower_albedo.png",
+		"emit_tex": "res://assets/textures/tokyo_tower_emit.png",
+		"tex_scale": 0.028,
 	}
 
-	root.add_child(WorldBuilder.make_sky_dome(theme))
-	root.add_child(WorldBuilder.make_water_plane(Vector2(7600.0, 7600.0), 0.0, theme))
-	root.add_child(WorldBuilder.make_clouds_multimesh(303, 28, 280.0, 480.0, 1600.0, theme))
+	var sky_node := WorldBuilder.make_sky_dome(theme)
+	root.add_child(sky_node)
+	var water_node := WorldBuilder.make_water_plane(Vector2(7600.0, 7600.0), 0.0, theme)
+	root.add_child(water_node)
+	root.add_child(WorldBuilder.make_clouds_multimesh(303, 34, 155.0, 360.0, 1600.0, theme))
 
 	var world_mat := WorldBuilder.make_world_material(theme)
 
@@ -243,8 +249,8 @@ static func build() -> Dictionary:
 			else:
 				nmb.add_box(Vector3(bx, h * 0.86, bz + d * 0.52), Vector3(w * 0.78, 3.2, 0.8), nc)
 
-	root.add_child(WorldBuilder.make_city_multimesh(blocks, theme))
-	root.add_child(WorldBuilder.make_rooftop_props(blocks, theme))
+	var city_mmi := WorldBuilder.make_city_multimesh(blocks, theme)
+	root.add_child(city_mmi)
 
 	var neon_mat := ShaderMaterial.new()
 	neon_mat.shader = load("res://assets/shaders/neon_sign.gdshader")
@@ -257,73 +263,42 @@ static func build() -> Dictionary:
 
 	# --- Gameplay + 24 Optional Dragon Orbs ---
 	var landmarks := [
-		{ "name": "Tokyo Tower", "pos": Vector3(-78.0, 110.0, 52.0), "radius": 115.0, "discovered": false },
-		{ "name": "Tokyo Skytree", "pos": Vector3(180.0, 165.0, -135.0), "radius": 130.0, "discovered": false },
-		{ "name": "Senso-ji Pagoda", "pos": Vector3(68.0, 48.0, -18.0), "radius": 105.0, "discovered": false },
-		{ "name": "Shinjuku Neon Skyline", "pos": Vector3(-210.0, 115.0, -165.0), "radius": 130.0, "discovered": false },
-		{ "name": "Mount Fuji", "pos": Vector3(-520.0, 260.0, -560.0), "radius": 260.0, "discovered": false },
+		{ "name": "Tokyo Tower", "pos": Vector3(-50.0, 125.0, -10.0), "radius": 85.0, "height": 240.0, "mat": world_mat },
+		{ "name": "Tokyo Skytree", "pos": Vector3(215.0, 170.0, -180.0), "radius": 95.0, "height": 340.0, "mat": world_mat },
+		{ "name": "Senso-ji Pagoda", "pos": Vector3(110.0, 48.0, 28.0), "radius": 75.0, "height": 85.0, "mat": world_mat },
+		{ "name": "Rainbow Bridge", "pos": Vector3(20.0, 45.0, 225.0), "radius": 100.0, "height": 85.0, "mat": world_mat },
+		{ "name": "Shinjuku Towers", "pos": Vector3(-230.0, 110.0, -210.0), "radius": 110.0, "height": 200.0, "mat": world_mat },
 	]
-	var ring_specs := [
-		{ "pos": Vector3(-42.0, 92.0, 115.0), "ry": 0.45 },
-		{ "pos": Vector3(0.0, 88.0, 18.0), "ry": 0.85 },
-		{ "pos": Vector3(68.0, 74.0, -18.0), "ry": 0.35 },
-		{ "pos": Vector3(135.0, 145.0, -95.0), "ry": 0.65 },
-		{ "pos": Vector3(-165.0, 130.0, -110.0), "ry": 1.1 },
-		{ "pos": Vector3(-280.0, 175.0, -280.0), "ry": 0.78 },
+	var people_zones := [
+		{ "pos": Vector3(110.0, 1.0, 28.0), "spread": Vector2(85.0, 65.0) },
+		{ "pos": Vector3(-40.0, 1.0, 50.0), "spread": Vector2(140.0, 80.0) },
+		{ "pos": Vector3(20.0, 18.0, 225.0), "spread": Vector2(130.0, 12.0) },
+		{ "pos": Vector3(-160.0, 1.0, -140.0), "spread": Vector2(120.0, 110.0) },
 	]
-	var rings := []
-	for rs in ring_specs:
-		var rn := WorldBuilder.make_sky_ring(rs["pos"], rs["ry"], 20.0)
-		root.add_child(rn)
-		rings.append({ "node": rn, "pos": rs["pos"], "radius": 23.0, "cleared": false })
+	var burner := CityBurner.new()
+	burner.name = "CityBurner"
+	root.add_child(burner)
+	burner.setup(city_mmi, blocks, landmarks, people_zones, 4403)
 
-	var thermals := [
-		{ "pos": Vector3(10.0, 0.0, 110.0), "radius": 28.0, "height": 220.0 },
-		{ "pos": Vector3(110.0, 0.0, -80.0), "radius": 28.0, "height": 260.0 },
-		{ "pos": Vector3(-260.0, 0.0, -240.0), "radius": 34.0, "height": 300.0 },
-	]
-	for th in thermals:
-		root.add_child(WorldBuilder.make_thermal_column(th["pos"], th["radius"], th["height"]))
-
-	var lantern_positions := [
-		Vector3(-25.0, 76.0, 72.0), Vector3(68.0, 58.0, 28.0),
-		Vector3(120.0, 110.0, -55.0), Vector3(-120.0, 95.0, -55.0), Vector3(-210.0, 128.0, -180.0),
-	]
-	var lanterns := []
-	for lp in lantern_positions:
-		var ln := WorldBuilder.make_lantern(lp)
-		root.add_child(ln)
-		lanterns.append({ "node": ln, "pos": lp, "ignited": false })
-
-	var orb_positions := [
-		Vector3(-78.0, 232.0, 52.0), Vector3(-78.0, 56.0, 52.0), Vector3(180.0, 308.0, -135.0),
-		Vector3(180.0, 178.0, -135.0), Vector3(68.0, 92.0, -18.0), Vector3(68.0, 32.0, 24.0),
-		Vector3(165.0, 32.0, 65.0), Vector3(60.0, 34.0, 260.0), Vector3(110.0, 42.0, 360.0),
-		Vector3(-18.0, 42.0, 95.0), Vector3(-18.0, 54.0, -45.0), Vector3(-18.0, 66.0, -195.0),
-		Vector3(-140.0, 115.0, -155.0), Vector3(-255.0, 145.0, -155.0), Vector3(-340.0, 92.0, -60.0),
-		Vector3(-220.0, 46.0, 140.0), Vector3(240.0, 46.0, 140.0), Vector3(310.0, 88.0, -45.0),
-		Vector3(-120.0, 38.0, 225.0), Vector3(195.0, 36.0, 235.0), Vector3(-420.0, 210.0, -440.0),
-		Vector3(-320.0, 165.0, -320.0), Vector3(65.0, 112.0, -245.0), Vector3(-95.0, 134.0, -280.0),
-	]
-	var orbs := []
-	for op in orb_positions:
-		var onode := WorldBuilder.make_dragon_orb(op)
-		root.add_child(onode)
-		orbs.append({ "node": onode, "pos": op, "collected": false })
+	var ground_mats: Array = []
+	for ch in root.get_children():
+		if ch is MeshInstance3D and ch.material_override is ShaderMaterial:
+			var sm := ch.material_override as ShaderMaterial
+			if sm.shader and sm.shader.resource_path.ends_with("urban_ground.gdshader"):
+				ground_mats.append(sm)
 
 	return {
 		"id": "tokyo",
 		"name": "Japan — Tokyo",
-		"subtitle": "Electric Neon Dusk beneath Mount Fuji",
+		"subtitle": "Neon Dusk beneath Mount Fuji",
 		"root": root,
-		"spawn_pos": Vector3(12.0, 98.0, 255.0),
+		"burner": burner,
+		"sky_mat": sky_node.material_override,
+		"water_mat": water_node.material_override,
+		"ground_mats": ground_mats,
+		"spawn_pos": Vector3(12.0, 96.0, 255.0),
 		"spawn_yaw": 0.24,
-		"spawn_pitch": -0.05,
-		"landmarks": landmarks,
-		"rings": rings,
-		"thermals": thermals,
-		"lanterns": lanterns,
-		"orbs": orbs,
+		"spawn_pitch": -0.07,
 		"boats": boats,
 		"anim_nodes": [],
 		"sun_dir": theme["sun_dir"],
