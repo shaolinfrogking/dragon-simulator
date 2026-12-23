@@ -351,11 +351,11 @@ static func build() -> Dictionary:
 		{ "name": "The Gherkin", "pos": Vector3(205.0, 95.0, -165.0), "radius": 85.0, "height": 175.0, "mat": world_mat },
 	]
 	var people_zones := [
-		{ "pos": Vector3(-155.0, 1.0, -68.0), "spread": Vector2(140.0, 18.0) },
-		{ "pos": Vector3(-60.0, 1.0, 68.0), "spread": Vector2(180.0, 22.0) },
-		{ "pos": Vector3(185.0, 14.0, 0.0), "spread": Vector2(12.0, 68.0) },
-		{ "pos": Vector3(-355.0, 1.0, -185.0), "spread": Vector2(95.0, 65.0) },
-		{ "pos": Vector3(140.0, 1.0, -110.0), "spread": Vector2(160.0, 40.0) },
+		{ "pos": Vector3(-210.0, 1.0, -64.0), "spread": Vector2(68.0, 10.0) },
+		{ "pos": Vector3(30.0, 1.0, -64.0), "spread": Vector2(92.0, 10.0) },
+		{ "pos": Vector3(-40.0, 1.0, 66.0), "spread": Vector2(130.0, 12.0) },
+		{ "pos": Vector3(-355.0, 1.0, -185.0), "spread": Vector2(80.0, 55.0) },
+		{ "pos": Vector3(145.0, 1.0, -112.0), "spread": Vector2(120.0, 28.0) },
 	]
 	var burner := CityBurner.new()
 	burner.name = "CityBurner"

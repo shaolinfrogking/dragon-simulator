@@ -161,7 +161,7 @@ func _build_hud() -> void:
 	)
 	_top_right_grid.add_child(_music_btn)
 
-	_land_btn = _make_top_btn("⛶", Color(0.54, 0.82, 1.0), Color(0.06, 0.11, 0.18, 0.86))
+	_land_btn = _make_top_btn("↻", Color(0.54, 0.82, 1.0), Color(0.06, 0.11, 0.18, 0.86))
 	_land_btn.pressed.connect(func(): landscape_pressed.emit())
 	_top_right_grid.add_child(_land_btn)
 
@@ -271,17 +271,24 @@ func set_touch_mode(enabled: bool) -> void:
 	if dragon:
 		dragon.touch_mode = enabled
 
+class CircleBtn extends Control:
+	var fill_col: Color = Color(0.1, 0.1, 0.1, 0.5)
+	var border_col: Color = Color(1, 1, 1, 0.8)
+	var border_w: float = 3.0
+	func _draw() -> void:
+		var r := minf(size.x, size.y) * 0.5
+		var c := size * 0.5
+		draw_circle(c, maxf(1.0, r - border_w * 0.5), fill_col)
+		draw_arc(c, maxf(1.0, r - border_w * 0.5), 0.0, TAU, 48, border_col, border_w, true)
+
 func _make_circle_btn(label_txt: String, diameter: float, bg: Color, border: Color, font_sz: int) -> Control:
-	var p := Panel.new()
+	var p := CircleBtn.new()
+	p.fill_col = bg
+	p.border_col = border
+	p.border_w = 3.0
 	p.custom_minimum_size = Vector2(diameter, diameter)
 	p.size = Vector2(diameter, diameter)
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = bg
-	sb.border_color = border
-	sb.set_border_width_all(3)
-	sb.set_corner_radius_all(int(diameter * 0.5))
-	p.add_theme_stylebox_override("panel", sb)
 
 	var l := Label.new()
 	l.name = "Lbl"
@@ -298,9 +305,7 @@ func _make_circle_btn(label_txt: String, diameter: float, bg: Color, border: Col
 func _resize_circle_btn(btn: Control, diameter: float, font_sz: int) -> void:
 	btn.custom_minimum_size = Vector2(diameter, diameter)
 	btn.size = Vector2(diameter, diameter)
-	var sb := (btn.get_theme_stylebox("panel") as StyleBoxFlat).duplicate() as StyleBoxFlat
-	sb.set_corner_radius_all(int(diameter * 0.5))
-	btn.add_theme_stylebox_override("panel", sb)
+	btn.queue_redraw()
 	var l := btn.get_node_or_null("Lbl") as Label
 	if l:
 		l.add_theme_font_size_override("font_size", font_sz)

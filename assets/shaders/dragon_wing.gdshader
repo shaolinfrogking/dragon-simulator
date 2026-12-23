@@ -29,7 +29,8 @@ void fragment() {
 
 	vec3 lit = tex * (vec3(0.24, 0.30, 0.32) + sun_color * ndl * 0.78);
 	lit += vec3(0.16, 0.36, 0.20) * back_lit * sun_color * 0.42;
-	lit += vec3(0.18, 0.40, 0.24) * rim * 0.22;
+	// Cool moonlight/twilight Fresnel rim on arched wings
+	lit += mix(vec3(0.22, 0.46, 0.32), vec3(0.52, 0.70, 0.86), 0.50) * rim * 0.38;
 
 	// Subtle warm amber rim reflection during fire breath — keeps wings dark emerald with fiery edge!
 	lit += vec3(0.95, 0.34, 0.04) * fire_glow * (0.09 + 0.32 * rim);

@@ -135,10 +135,10 @@ static func make_world_environment() -> WorldEnvironment:
 	env.tonemap_exposure = 1.00
 	env.tonemap_white = 1.25
 	env.glow_enabled = true
-	env.glow_bloom = 0.06
-	env.glow_intensity = 0.26
-	env.glow_strength = 0.60
-	env.glow_hdr_threshold = 1.38
+	env.glow_bloom = 0.035
+	env.glow_intensity = 0.18
+	env.glow_strength = 0.44
+	env.glow_hdr_threshold = 1.68
 	env.adjustment_enabled = true
 	env.adjustment_contrast = 1.12
 	env.adjustment_saturation = 1.08

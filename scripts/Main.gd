@@ -77,16 +77,45 @@ func _setup_screenshot_mode(mode: String) -> void:
 	_hud.visible = true
 	_shot_frames = 14
 	match mode:
-		"london_v5":
+		"london_v6", "london_v5":
 			_load_zone("london", true)
 			_zone_elapsed = 42.7
-		"london_burning_v5":
+		"london_burning_v6", "london_burning_v5":
 			_load_zone("london", true)
 			_zone_elapsed = 58.3
 			_dragon.set_demo_fire(true)
 			var _b: CityBurner = _current_zone.get("burner")
 			if _b:
 				_b.ignite_demo_inferno(_dragon.position + _dragon.get_forward() * 145.0, 220.0)
+			_shot_frames = 22
+		"tokyo_v6":
+			_load_zone("tokyo", true)
+			_zone_elapsed = 68.4
+			var _bt: CityBurner = _current_zone.get("burner")
+			if _bt:
+				_bt.ignite_demo_inferno(_dragon.position + _dragon.get_forward() * 145.0, 240.0)
+			_dragon.trigger_roar()
+			_shot_frames = 20
+		"people_detail_v6":
+			_load_zone("london", true)
+			_zone_elapsed = 21.5
+			_dragon.position = Vector3(-40.0, 13.0, -64.0)
+			_dragon.yaw = -1.55
+			_dragon.pitch = -0.22
+			_dragon.speed = 22.0
+			var _bp: CityBurner = _current_zone.get("burner")
+			if _bp:
+				_bp.ignite_demo_inferno(Vector3(65.0, 2.0, -90.0), 110.0)
+				_bp._panic_people_near(Vector3(30.0, 2.0, -64.0), 180.0)
+			_shot_frames = 18
+		"mobile_portrait_v6":
+			_load_zone("london", true)
+			_zone_elapsed = 31.8
+			_hud.set_touch_mode(true)
+			_dragon.set_demo_fire(true)
+			var _bm: CityBurner = _current_zone.get("burner")
+			if _bm:
+				_bm.ignite_demo_inferno(_dragon.position + _dragon.get_forward() * 145.0, 220.0)
 			_shot_frames = 22
 		"people_detail_v5":
 			# Low dramatic swoop right over Westminster Bridge & Embankment so articulated fleeing pedestrians are crisp & clear!
@@ -321,29 +350,12 @@ func _on_scoreboard_requested() -> void:
 
 func _on_landscape_requested() -> void:
 	if OS.has_feature("web"):
-		JavaScriptBridge.eval("""
-			try {
-				var el = document.documentElement;
-				if (!document.fullscreenElement) {
-					var req = el.requestFullscreen || el.webkitRequestFullscreen;
-					if (req) {
-						var p = req.call(el);
-						if (p && p.then) {
-							p.then(function(){
-								if (screen.orientation && screen.orientation.lock) {
-									screen.orientation.lock('landscape').catch(function(){});
-								}
-							}).catch(function(){});
-						}
-					}
-				} else {
-					var ex = document.exitFullscreen || document.webkitExitFullscreen;
-					if (ex) ex.call(document);
-				}
-			} catch(e) {}
-		""")
-	var vp := get_viewport().get_visible_rect().size
-	if vp.y > vp.x:
-		_hud.show_banner("Rotate phone sideways for Landscape!", 2.6)
+		var res = JavaScriptBridge.eval("window.dragonToggleForcedLandscape ? window.dragonToggleForcedLandscape() : ''")
+		if res is String and res == "forced":
+			_hud.show_banner("Landscape Mode ON", 2.0)
+		elif res is String and res == "normal":
+			_hud.show_banner("Landscape Mode OFF", 1.8)
+		else:
+			_hud.show_banner("Landscape / Fullscreen toggled", 1.8)
 	else:
-		_hud.show_banner("Fullscreen toggled!", 1.8)
+		_hud.show_banner("Landscape / Fullscreen toggled", 1.8)

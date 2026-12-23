@@ -45,7 +45,8 @@ void fragment() {
 
 	vec3 lit = base * (vec3(0.24, 0.30, 0.33) * (0.65 + 0.45 * hemi) + sun_color * ndl * 0.88);
 	lit += mix(vec3(0.22, 0.46, 0.28), sun_color, 0.55) * spec * 0.34;
-	lit += vec3(0.16, 0.36, 0.24) * rim * 0.30;
+	// Crisp cool moonlight/twilight Fresnel rim so dragon silhouette stands out sharply against night skies
+	lit += mix(vec3(0.24, 0.48, 0.36), vec3(0.56, 0.74, 0.88), 0.55) * rim * 0.46;
 
 	// Restrained warm fiery rim glow during fire breath (keeps scales dark emerald instead of washing yellow!)
 	float fire_rim = pow(1.0 - max(dot(bump_n, view_dir), 0.0), 1.8);

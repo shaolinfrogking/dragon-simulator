@@ -315,6 +315,8 @@ func _build_fire_breath() -> void:
 	cyl.top_radius = 4.6
 	cyl.bottom_radius = 0.30
 	cyl.height = 68.0
+	cyl.cap_top = false
+	cyl.cap_bottom = false
 	cyl.radial_segments = 16
 	cyl.rings = 14
 	cyl.cap_top = false
@@ -338,6 +340,8 @@ func _build_fire_breath() -> void:
 	core_cyl.top_radius = 2.0
 	core_cyl.bottom_radius = 0.14
 	core_cyl.height = 46.0
+	core_cyl.cap_top = false
+	core_cyl.cap_bottom = false
 	core_cyl.radial_segments = 12
 	core_cyl.rings = 10
 	core_cyl.cap_top = false
