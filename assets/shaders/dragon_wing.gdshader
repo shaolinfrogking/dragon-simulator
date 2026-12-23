@@ -22,17 +22,17 @@ void fragment() {
 	vec3 view_dir = normalize(CAMERA_POSITION_WORLD - v_world_pos);
 	vec3 l = normalize(sun_dir);
 
-	vec3 tex = texture(wing_tex, v_uv * 1.6).rgb;
+	vec3 tex = texture(wing_tex, v_uv * 1.6).rgb * vec3(0.56, 0.64, 0.58);
 	float ndl = max(dot(n, l), 0.0);
-	// Subsurface backlit translucency through thin leathery wing membrane
-	float back_lit = pow(max(dot(-view_dir, l), 0.0), 2.2) * 0.45 + 0.12;
-	float rim = pow(1.0 - max(dot(n, view_dir), 0.0), 2.6);
+	float back_lit = pow(max(dot(-view_dir, l), 0.0), 2.4) * 0.32 + 0.08;
+	float rim = pow(1.0 - max(dot(n, view_dir), 0.0), 2.2);
 
-	vec3 lit = tex * (vec3(0.26, 0.34, 0.36) + sun_color * ndl * 0.92);
-	lit += vec3(0.24, 0.56, 0.28) * back_lit * sun_color * 0.55;
-	lit += vec3(0.26, 0.58, 0.34) * rim * 0.28;
-	// Warm firelight reflecting off inner wing membranes during fire breath / roar
-	lit += vec3(1.0, 0.44, 0.06) * fire_glow * (0.48 + 0.35 * rim);
+	vec3 lit = tex * (vec3(0.24, 0.30, 0.32) + sun_color * ndl * 0.78);
+	lit += vec3(0.16, 0.36, 0.20) * back_lit * sun_color * 0.42;
+	lit += vec3(0.18, 0.40, 0.24) * rim * 0.22;
+
+	// Subtle warm amber rim reflection during fire breath — keeps wings dark emerald with fiery edge!
+	lit += vec3(0.95, 0.34, 0.04) * fire_glow * (0.09 + 0.32 * rim);
 
 	ALBEDO = lit;
 }

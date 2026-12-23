@@ -13,6 +13,7 @@ var _flashes: Array = []
 var _milestone_mask := 0
 var _zone_elapsed := 0.0
 var _victory_shown := false
+var _scoreboard: ScoreboardManager
 var _shot_mode := ""
 var _shot_frames := 0
 
@@ -41,18 +42,24 @@ func _ready() -> void:
 	_hud = GameHUD.new()
 	_hud.dragon = _dragon
 	_hud.visible = false
-	_hud.zones_button_pressed.connect(_open_menu)
-	_hud.reset_button_pressed.connect(func(): _load_zone(_current_zone_id, true))
+	_hud.menu_pressed.connect(_open_menu)
+	_hud.reset_pressed.connect(func(): _load_zone(_current_zone_id, true))
 	_hud.next_city_pressed.connect(_on_next_city)
-	_hud.music_toggle_pressed.connect(func():
-		var on := _audio.toggle_music()
-		_hud.set_music_state(on)
+	_hud.scoreboard_pressed.connect(_on_scoreboard_requested)
+	_hud.landscape_pressed.connect(_on_landscape_requested)
+	_hud.music_toggled.connect(func(enabled: bool):
+		_audio.toggle_music()
 	)
 	add_child(_hud)
 
+	_scoreboard = ScoreboardManager.new()
+
 	_menu = MainMenuUI.new()
 	_menu.zone_selected.connect(_on_zone_selected)
+	_menu.scoreboard_requested.connect(_on_scoreboard_requested)
+	_menu.landscape_requested.connect(_on_landscape_requested)
 	add_child(_menu)
+	_menu.refresh_pbs(_scoreboard)
 
 	for a in OS.get_cmdline_user_args():
 		var s := String(a)
@@ -66,63 +73,59 @@ func _ready() -> void:
 		_menu.set_open(true)
 
 func _setup_screenshot_mode(mode: String) -> void:
-	if mode == "menu":
-		_load_zone("london", false)
-		_menu.set_open(true)
-		_hud.visible = false
-	elif mode == "london_v4":
-		_load_zone("london", true)
-		_menu.set_open(false)
-		_hud.visible = true
-	elif mode == "london_burning_v4":
-		_load_zone("london", true)
-		_dragon.reset_pose(Vector3(-210.0, 96.0, -25.0), -1.48, -0.14)
-		_dragon.set_demo_fire(true)
-		var burner: CityBurner = _current_zone["burner"]
-		burner.ignite_demo_inferno(Vector3(-40.0, 40.0, -25.0), 340.0)
-		_menu.set_open(false)
-		_hud.visible = true
-	elif mode == "newyork_v4":
-		_load_zone("newyork", true)
-		var burner: CityBurner = _current_zone["burner"]
-		burner.ignite_demo_inferno(Vector3(10.0, 50.0, -60.0), 300.0)
-		_menu.set_open(false)
-		_hud.visible = true
-	elif mode == "tokyo_v4":
-		_load_zone("tokyo", true)
-		var burner: CityBurner = _current_zone["burner"]
-		burner.ignite_demo_inferno(Vector3(-20.0, 45.0, -30.0), 300.0)
-		_dragon.trigger_roar()
-		_menu.set_open(false)
-		_hud.visible = true
-	elif mode == "mobile_v4":
-		_load_zone("london", true)
-		_dragon.reset_pose(Vector3(-215.0, 94.0, -22.0), -1.46, -0.12)
-		_dragon.set_demo_fire(true)
-		var burner: CityBurner = _current_zone["burner"]
-		burner.ignite_demo_inferno(Vector3(-35.0, 40.0, -25.0), 320.0)
-		_menu.set_open(false)
-		_hud.visible = true
-		_hud._touch_enabled = true
-		_hud._update_touch_visibility()
-	else:
-		_load_zone("london", true)
-		_menu.set_open(false)
-		_hud.visible = true
-	_shot_frames = 12
-
-func _on_zone_selected(zone_id: String) -> void:
-	_audio.ensure_audio_started()
-	_load_zone(zone_id, true)
-	_menu.set_open(false)
+	_menu.visible = false
 	_hud.visible = true
-	if not _dragon.touch_mode and not _hud._touch_enabled:
-		Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
-
-func _open_menu() -> void:
-	_dragon.active = false
-	_hud.visible = false
-	_menu.set_open(true)
+	_shot_frames = 14
+	match mode:
+		"london_v5":
+			_load_zone("london", true)
+			_zone_elapsed = 42.7
+		"london_burning_v5":
+			_load_zone("london", true)
+			_zone_elapsed = 58.3
+			_dragon.set_demo_fire(true)
+			var _b: CityBurner = _current_zone.get("burner")
+			if _b:
+				_b.ignite_demo_inferno(_dragon.position + _dragon.get_forward() * 145.0, 220.0)
+			_shot_frames = 22
+		"people_detail_v5":
+			# Low dramatic swoop right over Westminster Bridge & Embankment so articulated fleeing pedestrians are crisp & clear!
+			_load_zone("london", true)
+			_zone_elapsed = 19.4
+			_dragon.position = Vector3(-65.0, 13.0, -68.0)
+			_dragon.yaw = 1.55
+			_dragon.pitch = -0.24
+			_dragon.speed = 22.0
+			var _b: CityBurner = _current_zone.get("burner")
+			if _b:
+				_b.ignite_demo_inferno(Vector3(-155.0, 2.0, -82.0), 120.0)
+				_b._panic_people_near(Vector3(-145.0, 2.0, -68.0), 180.0)
+			_shot_frames = 18
+		"mobile_portrait_v5":
+			_load_zone("london", true)
+			_zone_elapsed = 31.8
+			_hud.set_touch_mode(true)
+			_dragon.set_demo_fire(true)
+			var _b: CityBurner = _current_zone.get("burner")
+			if _b:
+				_b.ignite_demo_inferno(_dragon.position + _dragon.get_forward() * 145.0, 220.0)
+			_shot_frames = 22
+		"mobile_landscape_v5":
+			_load_zone("tokyo", true)
+			_zone_elapsed = 74.2
+			_hud.set_touch_mode(true)
+			var _b: CityBurner = _current_zone.get("burner")
+			if _b:
+				_b.ignite_demo_inferno(_dragon.position + _dragon.get_forward() * 145.0, 240.0)
+			_dragon.trigger_roar()
+			_shot_frames = 20
+		"scoreboard_v5":
+			_load_zone("london", true)
+			_zone_elapsed = 84.6
+			_hud.show_scoreboard(_scoreboard)
+			_shot_frames = 14
+		_:
+			_load_zone("london", true)
 
 func _load_zone(zone_id: String, start_flying: bool) -> void:
 	_current_zone_id = zone_id
@@ -146,7 +149,7 @@ func _load_zone(zone_id: String, start_flying: bool) -> void:
 	_dragon.set_sun_dir(_current_zone.get("sun_dir", Vector3(-0.6, 0.35, -0.7)))
 	_dragon.reset_pose(_current_zone["spawn_pos"], _current_zone["spawn_yaw"], _current_zone["spawn_pitch"])
 	_dragon.active = start_flying
-	_hud.set_zone_stats(_current_zone["name"], 0, 0)
+	_hud.set_zone_stats(_current_zone["name"], 0, 0, 0.0)
 	if start_flying:
 		_hud.show_banner("%s — Burn the City!" % _current_zone["name"])
 
@@ -170,7 +173,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		var kc := (event as InputEventKey).keycode
 		if kc == KEY_ESCAPE or kc == KEY_M:
 			if _menu.visible:
-				_menu.set_open(false)
+				_menu.visible = false
 				_hud.visible = true
 				_dragon.active = true
 			else:
@@ -230,7 +233,7 @@ func _process(delta: float) -> void:
 
 		var st := burner.step(delta, _dragon.global_position, _dragon.position.y, _dragon.is_firing, _dragon.roar_cooldown > 1.2)
 		var pct: int = st["destroyed_pct"]
-		_hud.set_zone_stats(_current_zone["name"], st["burning"], pct)
+		_hud.set_zone_stats(_current_zone["name"], st["burning"], pct, _zone_elapsed)
 
 		var inf: float = st["inferno_level"]
 		_audio.update_inferno(inf, delta)
@@ -263,10 +266,11 @@ func _process(delta: float) -> void:
 			_milestone_mask |= 8
 			_audio.play_victory_fanfare()
 			_audio.play_roar()
-			var mins := int(_zone_elapsed) / 60
-			var secs := int(_zone_elapsed) % 60
+			var rec := _scoreboard.record_time(_current_zone_id, _zone_elapsed)
+			var time_str := ScoreboardManager.format_time(_zone_elapsed)
+			var pb_str := ScoreboardManager.format_time(rec["pb"])
 			var vtitle := "LONDON WIPED OUT" if _current_zone_id == "london" else ("NEW YORK IN ASHES" if _current_zone_id == "newyork" else "TOKYO DESTROYED")
-			_hud.show_victory(vtitle, "Time %02d:%02d  •  %d Structures Destroyed" % [mins, secs, st["total"]])
+			_hud.show_victory(vtitle, time_str, "%s  •  PB %s  •  %d Structures Destroyed" % [rec["medal"], pb_str, st["total"]], rec["is_new_pb"])
 		elif pct >= 75 and (_milestone_mask & 4) == 0:
 			_milestone_mask |= 4
 			_hud.show_banner("75% RUINS — THE CITY FALLS!", 3.5)
@@ -291,6 +295,55 @@ func _save_screenshot(mode: String) -> void:
 		print("SAVED SCREENSHOT: ", path)
 	get_tree().quit()
 
+func _open_menu() -> void:
+	_dragon.active = false
+	_hud.visible = false
+	_hud.hide_victory()
+	_hud.hide_scoreboard()
+	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
+	_menu.refresh_pbs(_scoreboard)
+	_menu.visible = true
+
+func _on_zone_selected(zone_id: String) -> void:
+	_menu.visible = false
+	_hud.visible = true
+	_load_zone(zone_id, true)
+	if OS.has_feature("web") or DisplayServer.is_touchscreen_available():
+		if DisplayServer.is_touchscreen_available():
+			_hud.set_touch_mode(true)
+
 func _on_next_city() -> void:
 	var nxt := "newyork" if _current_zone_id == "london" else ("tokyo" if _current_zone_id == "newyork" else "london")
 	_load_zone(nxt, true)
+
+func _on_scoreboard_requested() -> void:
+	_hud.show_scoreboard(_scoreboard)
+
+func _on_landscape_requested() -> void:
+	if OS.has_feature("web"):
+		JavaScriptBridge.eval("""
+			try {
+				var el = document.documentElement;
+				if (!document.fullscreenElement) {
+					var req = el.requestFullscreen || el.webkitRequestFullscreen;
+					if (req) {
+						var p = req.call(el);
+						if (p && p.then) {
+							p.then(function(){
+								if (screen.orientation && screen.orientation.lock) {
+									screen.orientation.lock('landscape').catch(function(){});
+								}
+							}).catch(function(){});
+						}
+					}
+				} else {
+					var ex = document.exitFullscreen || document.webkitExitFullscreen;
+					if (ex) ex.call(document);
+				}
+			} catch(e) {}
+		""")
+	var vp := get_viewport().get_visible_rect().size
+	if vp.y > vp.x:
+		_hud.show_banner("Rotate phone sideways for Landscape!", 2.6)
+	else:
+		_hud.show_banner("Fullscreen toggled!", 1.8)

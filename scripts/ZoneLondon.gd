@@ -162,13 +162,47 @@ static func build() -> Dictionary:
 	# Elizabeth Tower (Big Ben!)
 	lmb.add_box(bb + Vector3(12.0, 36.0, 2.0), Vector3(16.0, 72.0, 16.0), bath_stone)
 	lmb.add_box(bb + Vector3(12.0, 79.0, 2.0), Vector3(17.6, 15.0, 17.6), dark_stone)
-	lmb.add_box(bb + Vector3(12.0, 79.0, 11.1), Vector3(10.5, 10.5, 0.6), clock_glow)
-	lmb.add_box(bb + Vector3(12.0, 79.0, -7.1), Vector3(10.5, 10.5, 0.6), clock_glow)
-	lmb.add_box(bb + Vector3(21.1, 79.0, 2.0), Vector3(0.6, 10.5, 10.5), clock_glow)
-	lmb.add_box(bb + Vector3(2.9, 79.0, 2.0), Vector3(0.6, 10.5, 10.5), clock_glow)
-	lmb.add_box(bb + Vector3(12.0, 81.2, 11.5), Vector3(0.9, 4.4, 0.3), slate)
-	lmb.add_box(bb + Vector3(14.0, 79.0, 11.5), Vector3(3.8, 0.9, 0.3), slate)
-	lmb.add_box(bb + Vector3(21.5, 81.2, 2.0), Vector3(0.3, 4.4, 0.9), slate)
+	# Crisp circular Big Ben clock dials with gilded rim, 12 hour markings & hands on all 4 faces
+	var dial_iron := Color(0.10, 0.11, 0.14, 1.0)
+	var dial_faces := [
+		{ "center": bb + Vector3(12.0, 79.0, 11.05), "n": Vector3(0, 0, 1), "u": Vector3(1, 0, 0) },
+		{ "center": bb + Vector3(12.0, 79.0, -7.05), "n": Vector3(0, 0, -1), "u": Vector3(-1, 0, 0) },
+		{ "center": bb + Vector3(21.05, 79.0, 2.0), "n": Vector3(1, 0, 0), "u": Vector3(0, 0, -1) },
+		{ "center": bb + Vector3(2.95, 79.0, 2.0), "n": Vector3(-1, 0, 0), "u": Vector3(0, 0, 1) },
+	]
+	for df in dial_faces:
+		var fc: Vector3 = df["center"]
+		var fn: Vector3 = df["n"]
+		var fu: Vector3 = df["u"]
+		var fv := Vector3.UP
+		# Recessed dark iron square surround + gilded circular bezel + glowing circular clock face
+		var sq_sz := Vector3(11.6, 11.6, 0.45) if absf(fn.z) > 0.5 else Vector3(0.45, 11.6, 11.6)
+		lmb.add_box(fc, sq_sz, dial_iron)
+		for seg in 16:
+			var a0 := float(seg) / 16.0 * TAU
+			var a1 := float(seg + 1) / 16.0 * TAU
+			var mid := (a0 + a1) * 0.5
+			var rim_p := fc + fn * 0.30 + (fu * cos(mid) + fv * sin(mid)) * 5.2
+			var rim_sz := Vector3(2.15, 0.55, 0.38) if absf(fn.z) > 0.5 else Vector3(0.38, 0.55, 2.15)
+			lmb.add_box(rim_p, rim_sz, gold)
+		# Illuminated circular dial built as 2 overlapping octagons
+		var d1_sz := Vector3(9.6, 9.6, 0.32) if absf(fn.z) > 0.5 else Vector3(0.32, 9.6, 9.6)
+		lmb.add_box(fc + fn * 0.24, d1_sz, clock_glow)
+		# 12 crisp hour tick marks around the dial
+		for hr in 12:
+			var ha := float(hr) / 12.0 * TAU
+			var tp := fc + fn * 0.44 + (fu * cos(ha) + fv * sin(ha)) * 4.15
+			var is_cardinal := (hr % 3) == 0
+			var tw := 0.58 if is_cardinal else 0.38
+			var t_sz := Vector3(tw, tw, 0.22) if absf(fn.z) > 0.5 else Vector3(0.22, tw, tw)
+			lmb.add_box(tp, t_sz, dial_iron)
+		# Centre golden boss + crisp minute (12 o'clock) & hour (3 o'clock) hands
+		var boss_sz := Vector3(0.95, 0.95, 0.32) if absf(fn.z) > 0.5 else Vector3(0.32, 0.95, 0.95)
+		lmb.add_box(fc + fn * 0.48, boss_sz, gold)
+		var min_sz := Vector3(0.48, 3.9, 0.26) if absf(fn.z) > 0.5 else Vector3(0.26, 3.9, 0.48)
+		lmb.add_box(fc + fn * 0.46 + fv * 1.85, min_sz, dial_iron)
+		var hr_sz := Vector3(2.8, 0.62, 0.26) if absf(fn.z) > 0.5 else Vector3(0.26, 0.62, 2.8)
+		lmb.add_box(fc + fn * 0.46 + fu * 1.35, hr_sz, dial_iron)
 	lmb.add_box(bb + Vector3(12.0, 91.0, 2.0), Vector3(12.5, 10.0, 12.5), slate)
 	lmb.add_pyramid(bb + Vector3(12.0, 96.0, 2.0), 14.5, 14.5, 24.0, slate)
 	lmb.add_cylinder(bb + Vector3(12.0, 120.0, 2.0), 0.7, 0.2, 8.0, 6, gold)

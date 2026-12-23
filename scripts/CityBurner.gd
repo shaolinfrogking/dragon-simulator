@@ -7,7 +7,7 @@ const MAX_FLAMES := 260
 const MAX_SMOKE := 280
 const MAX_EMBERS := 220
 const MAX_GROUND_FIRES := 48
-const MAX_PEOPLE := 320
+const MAX_PEOPLE := 360
 
 var _city_mm: MultiMesh
 var _buildings: Array = []    # { idx, pos, size, rot_y, seed, burn, collapse, is_burning, is_destroyed }
@@ -17,7 +17,8 @@ var _flames_mm: MultiMesh
 var _smoke_mm: MultiMesh
 var _embers_mm: MultiMesh
 var _ground_mm: MultiMesh
-var _people_mm: MultiMesh
+var _people_walk_mm: MultiMesh
+var _people_panic_mm: MultiMesh
 
 var _ground_fires: Array = [] # { pos, size, life, max_life, phase }
 var _embers: Array = []       # { pos, vel, phase, size }
@@ -155,24 +156,95 @@ func _build_vfx_multimeshes() -> void:
 		_ground_mm.set_instance_transform(i, hide_xf)
 		_ground_mm.set_instance_custom_data(i, Color(0, 0, 0, 0))
 
-func _spawn_pedestrians(zones: Array) -> void:
-	var cap := CapsuleMesh.new()
-	cap.radius = 0.55
-	cap.height = 2.4
-	cap.radial_segments = 6
-	cap.rings = 2
+func _add_limb_box(st: SurfaceTool, center: Vector3, size: Vector3, rot_x: float, rot_z: float, part_uv: float) -> void:
+	var h := size * 0.5
+	var b := Basis(Vector3.RIGHT, rot_x) * Basis(Vector3.BACK, rot_z)
+	var corners := [
+		Vector3(-h.x, -h.y, -h.z), Vector3(h.x, -h.y, -h.z), Vector3(h.x, h.y, -h.z), Vector3(-h.x, h.y, -h.z),
+		Vector3(-h.x, -h.y, h.z), Vector3(h.x, -h.y, h.z), Vector3(h.x, h.y, h.z), Vector3(-h.x, h.y, h.z),
+	]
+	for i in 8:
+		corners[i] = center + b * corners[i]
+	var faces := [
+		[4, 5, 6, 7, Vector3(0, 0, 1)],
+		[1, 0, 3, 2, Vector3(0, 0, -1)],
+		[5, 1, 2, 6, Vector3(1, 0, 0)],
+		[0, 4, 7, 3, Vector3(-1, 0, 0)],
+		[7, 6, 2, 3, Vector3(0, 1, 0)],
+		[0, 1, 5, 4, Vector3(0, -1, 0)],
+	]
+	var uv := Vector2(part_uv, 0.5)
+	for f in faces:
+		var n: Vector3 = (b * f[4]).normalized()
+		var idx: Array = [f[0], f[1], f[2], f[0], f[2], f[3]]
+		for vi in idx:
+			st.set_normal(n)
+			st.set_uv(uv)
+			st.add_vertex(corners[vi])
 
-	_people_mm = MultiMesh.new()
-	_people_mm.transform_format = MultiMesh.TRANSFORM_3D
-	_people_mm.use_colors = true
-	_people_mm.mesh = cap
-	_people_mm.instance_count = MAX_PEOPLE
+func _build_person_mesh(is_panic: bool) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	# UV.x part IDs: 0.12 = skin, 0.36 = hair/cap, 0.62 = jacket/torso, 0.88 = trousers/legs
+	# Sculpted human figure (~3.2m hero readability from low dragon swoops!)
+	# Head + hair/cap
+	_add_limb_box(st, Vector3(0.0, 2.75, 0.02), Vector3(0.54, 0.56, 0.52), 0.0, 0.0, 0.12)
+	_add_limb_box(st, Vector3(0.0, 3.00, -0.02), Vector3(0.58, 0.24, 0.56), 0.0, 0.0, 0.36)
+	# Neck
+	_add_limb_box(st, Vector3(0.0, 2.40, 0.0), Vector3(0.26, 0.22, 0.26), 0.0, 0.0, 0.12)
+	# Torso / Jacket (leaning forward slightly when sprinting in panic!)
+	var lean := 0.22 if is_panic else 0.04
+	_add_limb_box(st, Vector3(0.0, 1.78, 0.04 if is_panic else 0.0), Vector3(0.86, 1.06, 0.48), lean, 0.0, 0.62)
+	# Pelvis / waist
+	_add_limb_box(st, Vector3(0.0, 1.18, 0.0), Vector3(0.76, 0.28, 0.44), 0.0, 0.0, 0.88)
+
+	if is_panic:
+		# Raised flailing arms + wide pumping sprint stride!
+		_add_limb_box(st, Vector3(-0.62, 2.48, 0.12), Vector3(0.26, 0.94, 0.26), -0.35, 0.48, 0.62)
+		_add_limb_box(st, Vector3(-0.82, 2.98, 0.24), Vector3(0.24, 0.24, 0.24), 0.0, 0.0, 0.12)
+		_add_limb_box(st, Vector3(0.62, 2.52, -0.06), Vector3(0.26, 0.94, 0.26), 0.28, -0.52, 0.62)
+		_add_limb_box(st, Vector3(0.84, 3.02, -0.18), Vector3(0.24, 0.24, 0.24), 0.0, 0.0, 0.12)
+		# Pumping sprint legs
+		_add_limb_box(st, Vector3(-0.24, 0.56, 0.28), Vector3(0.32, 1.16, 0.32), -0.55, 0.0, 0.88)
+		_add_limb_box(st, Vector3(0.24, 0.56, -0.26), Vector3(0.32, 1.16, 0.32), 0.55, 0.0, 0.88)
+	else:
+		# Natural walking arms + stride
+		_add_limb_box(st, Vector3(-0.56, 1.72, 0.10), Vector3(0.24, 0.92, 0.24), -0.28, 0.10, 0.62)
+		_add_limb_box(st, Vector3(-0.58, 1.24, 0.22), Vector3(0.22, 0.22, 0.22), 0.0, 0.0, 0.12)
+		_add_limb_box(st, Vector3(0.56, 1.72, -0.10), Vector3(0.24, 0.92, 0.24), 0.28, -0.10, 0.62)
+		_add_limb_box(st, Vector3(0.58, 1.24, -0.22), Vector3(0.22, 0.22, 0.22), 0.0, 0.0, 0.12)
+		# Walking legs
+		_add_limb_box(st, Vector3(-0.22, 0.56, 0.12), Vector3(0.30, 1.14, 0.30), -0.24, 0.0, 0.88)
+		_add_limb_box(st, Vector3(0.22, 0.56, -0.12), Vector3(0.30, 1.14, 0.30), 0.24, 0.0, 0.88)
+
+	return st.commit()
+
+func _spawn_pedestrians(zones: Array) -> void:
+	var walk_mesh := _build_person_mesh(false)
+	var panic_mesh := _build_person_mesh(true)
+
+	_people_walk_mm = MultiMesh.new()
+	_people_walk_mm.transform_format = MultiMesh.TRANSFORM_3D
+	_people_walk_mm.use_colors = true
+	_people_walk_mm.use_custom_data = true
+	_people_walk_mm.mesh = walk_mesh
+	_people_walk_mm.instance_count = MAX_PEOPLE
+
+	_people_panic_mm = MultiMesh.new()
+	_people_panic_mm.transform_format = MultiMesh.TRANSFORM_3D
+	_people_panic_mm.use_colors = true
+	_people_panic_mm.use_custom_data = true
+	_people_panic_mm.mesh = panic_mesh
+	_people_panic_mm.instance_count = MAX_PEOPLE
 
 	var coat_colors := [
-		Color(0.86, 0.24, 0.22), Color(0.22, 0.44, 0.82), Color(0.92, 0.78, 0.24),
-		Color(0.88, 0.86, 0.82), Color(0.20, 0.24, 0.30), Color(0.72, 0.36, 0.68),
-		Color(0.28, 0.66, 0.44), Color(0.92, 0.52, 0.18),
+		Color(0.84, 0.20, 0.18), Color(0.18, 0.42, 0.82), Color(0.92, 0.78, 0.18), # Red, Blue, Hi-Vis Yellow
+		Color(0.86, 0.84, 0.78), Color(0.18, 0.22, 0.28), Color(0.68, 0.32, 0.64), # Cream, Navy Suit, Plum
+		Color(0.22, 0.58, 0.38), Color(0.92, 0.48, 0.14), Color(0.46, 0.32, 0.22), # Emerald, Hi-Vis Orange, Trench Brown
+		Color(0.32, 0.62, 0.78), Color(0.76, 0.26, 0.42), Color(0.36, 0.38, 0.42), # Sky, Burgundy, Charcoal
 	]
+
+	var hide_xf := Transform3D(Basis.IDENTITY.scaled(Vector3.ZERO), Vector3(0.0, -500.0, 0.0))
 
 	for i in MAX_PEOPLE:
 		var z: Dictionary = zones[i % zones.size()]
@@ -181,25 +253,41 @@ func _spawn_pedestrians(zones: Array) -> void:
 		var px := center.x + _rng.randf_range(-spread.x, spread.x)
 		var pz := center.z + _rng.randf_range(-spread.y, spread.y)
 		var ang := _rng.randf_range(0.0, TAU)
-		var h := _rng.randf_range(0.95, 1.35)
+		var h := _rng.randf_range(0.85, 1.18)
+		var col: Color = coat_colors[_rng.randi() % coat_colors.size()]
+		var cust := Color(_rng.randf(), _rng.randf(), _rng.randf(), 0.0)
 		_people.append({
-			"pos": Vector3(px, center.y + 1.35 * h, pz),
+			"pos": Vector3(px, center.y, pz),
 			"home": center,
 			"spread": spread,
 			"dir": Vector2(cos(ang), sin(ang)),
-			"speed": _rng.randf_range(3.5, 6.5),
+			"speed": _rng.randf_range(3.8, 6.8),
 			"panic": 0.0,
 			"phase": _rng.randf_range(0.0, TAU),
 			"scale": h,
+			"custom": cust,
 		})
-		_people_mm.set_instance_color(i, coat_colors[_rng.randi() % coat_colors.size()])
-		_people_mm.set_instance_transform(i, Transform3D(Basis.IDENTITY.scaled(Vector3(h, h, h)), Vector3(px, center.y + 1.35 * h, pz)))
+		_people_walk_mm.set_instance_color(i, col)
+		_people_walk_mm.set_instance_custom_data(i, cust)
+		_people_panic_mm.set_instance_color(i, col)
+		_people_panic_mm.set_instance_custom_data(i, Color(cust.r, cust.g, cust.b, 1.0))
+
+		var basis := Basis(Vector3.UP, atan2(cos(ang), sin(ang))).scaled(Vector3(h, h, h))
+		_people_walk_mm.set_instance_transform(i, Transform3D(basis, Vector3(px, center.y, pz)))
+		_people_panic_mm.set_instance_transform(i, hide_xf)
 
 	var pmat := ShaderMaterial.new()
-	pmat.shader = load("res://assets/shaders/world_lit.gdshader")
+	pmat.shader = load("res://assets/shaders/pedestrian.gdshader")
+
+	var wmmi := MultiMeshInstance3D.new()
+	wmmi.name = "CityPedestriansWalkMM"
+	wmmi.multimesh = _people_walk_mm
+	wmmi.material_override = pmat
+	add_child(wmmi)
+
 	var pmmi := MultiMeshInstance3D.new()
-	pmmi.name = "CityPedestriansMM"
-	pmmi.multimesh = _people_mm
+	pmmi.name = "CityPedestriansPanicMM"
+	pmmi.multimesh = _people_panic_mm
 	pmmi.material_override = pmat
 	add_child(pmmi)
 
@@ -503,15 +591,16 @@ func step(dt: float, dragon_pos: Vector3, dragon_alt: float, _is_firing: bool, _
 		else:
 			_embers_mm.set_instance_transform(i, hide_xf)
 
-	# 6. Update Animated Reactive City Pedestrians
-	if dragon_alt < 95.0:
-		_panic_people_near(dragon_pos, 115.0)
+	# 6. Update Articulated Reactive City Pedestrians (Walk vs Panicked Sprint)
+	if dragon_alt < 105.0:
+		_panic_people_near(dragon_pos, 130.0)
 	for i in _people.size():
 		var p: Dictionary = _people[i]
 		var spd: float = p["speed"]
-		if p["panic"] > 0.0:
+		var is_panicked: bool = p["panic"] > 0.0
+		if is_panicked:
 			p["panic"] = maxf(0.0, p["panic"] - dt)
-			spd *= 3.3
+			spd *= 3.4
 		p["pos"].x += p["dir"].x * spd * dt
 		p["pos"].z += p["dir"].y * spd * dt
 		var home: Vector3 = p["home"]
@@ -520,11 +609,19 @@ func step(dt: float, dragon_pos: Vector3, dragon_alt: float, _is_firing: bool, _
 			p["dir"].x = -signf(p["pos"].x - home.x)
 		if absf(p["pos"].z - home.z) > spr.y * 1.35:
 			p["dir"].y = -signf(p["pos"].z - home.z)
-		var bob_freq := 14.0 if p["panic"] > 0.0 else 6.5
-		var bob := absf(sin(_time * bob_freq + p["phase"])) * (0.45 if p["panic"] > 0.0 else 0.18)
+		var bob_freq := 16.0 if is_panicked else 7.2
+		var bob := absf(sin(_time * bob_freq + p["phase"])) * (0.52 if is_panicked else 0.20)
+		var sway := sin(_time * bob_freq * 0.5 + p["phase"]) * (0.14 if is_panicked else 0.06)
 		var sc: float = p["scale"]
-		var pos := Vector3(p["pos"].x, home.y + 1.35 * sc + bob, p["pos"].z)
-		_people_mm.set_instance_transform(i, Transform3D(Basis.IDENTITY.scaled(Vector3(sc, sc, sc)), pos))
+		var facing := atan2(p["dir"].x, p["dir"].y)
+		var basis := (Basis(Vector3.UP, facing) * Basis(Vector3.FORWARD, sway)).scaled(Vector3(sc, sc, sc))
+		var xf := Transform3D(basis, Vector3(p["pos"].x, home.y + bob, p["pos"].z))
+		if is_panicked:
+			_people_panic_mm.set_instance_transform(i, xf)
+			_people_walk_mm.set_instance_transform(i, hide_xf)
+		else:
+			_people_walk_mm.set_instance_transform(i, xf)
+			_people_panic_mm.set_instance_transform(i, hide_xf)
 
 	return {
 		"burning": burning_count,

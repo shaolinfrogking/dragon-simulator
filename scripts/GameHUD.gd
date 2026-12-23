@@ -1,61 +1,94 @@
 class_name GameHUD
 extends CanvasLayer
-## City Burner HUD: Destruction meter (BURNING / DESTROYED %), milestone & landmark callouts,
-## big thumb-friendly v3 mobile controls (240px left thumbstick + bottom-left dynamic capture + huge action buttons).
 
-signal zones_button_pressed
-signal reset_button_pressed
-signal music_toggle_pressed
-signal next_city_pressed
+signal menu_pressed()
+signal reset_pressed()
+signal next_city_pressed()
+signal music_toggled(enabled: bool)
+signal touch_toggled(enabled: bool)
+signal scoreboard_pressed()
+signal landscape_pressed()
 
 var dragon: DragonController
+var touch_enabled: bool = false
+var music_enabled: bool = true
+
 var _root: Control
+var _zone_panel: PanelContainer
 var _zone_lbl: Label
+var _timer_lbl: Label
 var _stats_lbl: Label
-var _dest_fill: ColorRect
-var _alt_spd_lbl: Label
+var _destroy_bar_bg: ColorRect
+var _destroy_bar_fill: ColorRect
+var _top_right_grid: GridContainer
+var _top_btns: Array = []
+var _music_btn: Button
+var _land_btn: Button
+var _best_btn: Button
+var _reset_btn: Button
+var _touch_btn: Button
+var _menu_btn: Button
+
+var _bottom_panel: PanelContainer
+var _telem_lbl: Label
+var _fire_bar_bg: ColorRect
 var _fire_bar_fill: ColorRect
+var _hints_lbl: Label
+
 var _banner_panel: PanelContainer
 var _banner_lbl: Label
-var _banner_timer := 0.0
-var _hints_lbl: Label
-var _speed_lines: Control
-var _touch_container: Control
-var _touch_btn: Button
-var _music_btn: Button
-var _victory_overlay: Control
-var _victory_title: Label
-var _victory_stats: Label
+var _banner_timer: float = 0.0
 
-var _stick_outer: Control
+var _speed_lines: Control
+
+# Touch controls
+var _touch_layer: Control
+var _stick_base: Control
 var _stick_knob: Control
-var _stick_touch_idx := -1
-var _stick_origin := Vector2.ZERO
-var _stick_default_origin := Vector2.ZERO
-var _stick_radius := 102.0
-var _touch_enabled := false
-var _music_on := true
+var _stick_radius: float = 112.0
+var _stick_center: Vector2 = Vector2(150.0, 740.0)
+var _stick_touch_id: int = -1
+var _touch_fire_id: int = -1
+var _touch_boost_id: int = -1
+var _fire_btn: Control
+var _flap_btn: Control
+var _boost_btn: Control
+var _roar_btn: Control
+
+# Victory overlay
+var _victory_overlay: Control
+var _victory_panel: PanelContainer
+var _victory_record_lbl: Label
+var _victory_title: Label
+var _victory_time_lbl: Label
+var _victory_stats: Label
+var _victory_btn_row: HBoxContainer
+
+# Scoreboard overlay
+var _score_overlay: Control
+var _score_panel: PanelContainer
+var _score_cols: BoxContainer
+var _score_city_bodies: Dictionary = {}
 
 func _ready() -> void:
 	layer = 10
-	_touch_enabled = OS.has_feature("mobile") or OS.has_feature("android") or OS.has_feature("ios") or DisplayServer.is_touchscreen_available()
-	if not _touch_enabled and OS.has_feature("web"):
-		var has_touch = JavaScriptBridge.eval("('ontouchstart' in window) || (navigator.maxTouchPoints > 0)", true)
-		if has_touch == true:
-			_touch_enabled = true
 	_build_hud()
-	_update_touch_visibility()
+	_build_touch_controls()
+	_build_victory_overlay()
+	_build_scoreboard_overlay()
+	get_viewport().size_changed.connect(_apply_responsive_layout)
+	_apply_responsive_layout()
 
-func _make_style(bg: Color, border: Color, radius: int = 12, bw: int = 2) -> StyleBoxFlat:
+func _style_box(bg: Color, border: Color, radius: int = 10, pad_x: int = 12, pad_y: int = 8) -> StyleBoxFlat:
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = bg
 	sb.border_color = border
-	sb.set_border_width_all(bw)
+	sb.set_border_width_all(2)
 	sb.set_corner_radius_all(radius)
-	sb.content_margin_left = 14
-	sb.content_margin_right = 14
-	sb.content_margin_top = 8
-	sb.content_margin_bottom = 8
+	sb.content_margin_left = pad_x
+	sb.content_margin_right = pad_x
+	sb.content_margin_top = pad_y
+	sb.content_margin_bottom = pad_y
 	return sb
 
 func _build_hud() -> void:
@@ -64,427 +97,652 @@ func _build_hud() -> void:
 	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_root)
 
-	# Radial dive speed-lines overlay
 	_speed_lines = Control.new()
 	_speed_lines.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_speed_lines.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_speed_lines.draw.connect(_draw_speed_lines)
 	_root.add_child(_speed_lines)
 
-	# --- TOP-LEFT: Dramatic Destruction HUD ---
-	var tl_panel := PanelContainer.new()
-	tl_panel.position = Vector2(18, 16)
-	tl_panel.add_theme_stylebox_override("panel", _make_style(Color(0.05, 0.05, 0.08, 0.80), Color(0.95, 0.44, 0.14, 0.65), 12))
-	_root.add_child(tl_panel)
+	# Top-Left Zone + Speedrun Timer + Destruction Progress Panel
+	_zone_panel = PanelContainer.new()
+	_zone_panel.add_theme_stylebox_override("panel", _style_box(Color(0.05, 0.06, 0.10, 0.84), Color(0.95, 0.48, 0.16, 0.88), 11, 12, 8))
+	_zone_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.add_child(_zone_panel)
 
-	var tl_v := VBoxContainer.new()
-	tl_v.add_theme_constant_override("separation", 4)
-	tl_panel.add_child(tl_v)
+	var zv := VBoxContainer.new()
+	zv.add_theme_constant_override("separation", 4)
+	_zone_panel.add_child(zv)
+
+	var top_row := HBoxContainer.new()
+	top_row.add_theme_constant_override("separation", 10)
+	zv.add_child(top_row)
 
 	_zone_lbl = Label.new()
-	_zone_lbl.text = "ENGLAND — LONDON"
-	_zone_lbl.add_theme_font_size_override("font_size", 18)
-	_zone_lbl.add_theme_color_override("font_color", Color(1.0, 0.90, 0.72))
-	tl_v.add_child(_zone_lbl)
+	_zone_lbl.text = "LONDON"
+	_zone_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_zone_lbl.add_theme_font_size_override("font_size", 16)
+	_zone_lbl.add_theme_color_override("font_color", Color(0.98, 0.90, 0.76))
+	top_row.add_child(_zone_lbl)
+
+	_timer_lbl = Label.new()
+	_timer_lbl.text = "00:00.0"
+	_timer_lbl.add_theme_font_size_override("font_size", 18)
+	_timer_lbl.add_theme_color_override("font_color", Color(1.0, 0.86, 0.36))
+	top_row.add_child(_timer_lbl)
 
 	_stats_lbl = Label.new()
 	_stats_lbl.text = "BURNING 0  •  DESTROYED 0%"
-	_stats_lbl.add_theme_font_size_override("font_size", 14)
+	_stats_lbl.add_theme_font_size_override("font_size", 13)
 	_stats_lbl.add_theme_color_override("font_color", Color(1.0, 0.68, 0.36))
-	tl_v.add_child(_stats_lbl)
+	zv.add_child(_stats_lbl)
 
-	var dest_bg := ColorRect.new()
-	dest_bg.custom_minimum_size = Vector2(246, 10)
-	dest_bg.color = Color(0.14, 0.10, 0.10, 0.95)
-	tl_v.add_child(dest_bg)
+	_destroy_bar_bg = ColorRect.new()
+	_destroy_bar_bg.custom_minimum_size = Vector2(210, 10)
+	_destroy_bar_bg.color = Color(0.18, 0.14, 0.12, 0.92)
+	zv.add_child(_destroy_bar_bg)
 
-	_dest_fill = ColorRect.new()
-	_dest_fill.position = Vector2.ZERO
-	_dest_fill.size = Vector2(0, 10)
-	_dest_fill.color = Color(1.0, 0.38, 0.08)
-	dest_bg.add_child(_dest_fill)
+	_destroy_bar_fill = ColorRect.new()
+	_destroy_bar_fill.color = Color(1.0, 0.42, 0.08, 1.0)
+	_destroy_bar_fill.size = Vector2(0, 10)
+	_destroy_bar_bg.add_child(_destroy_bar_fill)
 
-	# --- TOP-RIGHT: Large Thumb-Friendly Action Buttons (♫, RESET, TOUCH, ZONES) ---
-	var tr_h := HBoxContainer.new()
-	tr_h.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	tr_h.offset_left = -465
-	tr_h.offset_top = 16
-	tr_h.offset_right = -18
-	tr_h.offset_bottom = 68
-	tr_h.alignment = BoxContainer.ALIGNMENT_END
-	tr_h.add_theme_constant_override("separation", 10)
-	_root.add_child(tr_h)
+	# Top-Right Action Bar (GridContainer so it becomes 6x1 in landscape or 3x2 in narrow portrait!)
+	_top_right_grid = GridContainer.new()
+	_top_right_grid.columns = 6
+	_top_right_grid.add_theme_constant_override("h_separation", 6)
+	_top_right_grid.add_theme_constant_override("v_separation", 6)
+	_root.add_child(_top_right_grid)
 
-	_music_btn = Button.new()
-	_music_btn.text = "♫"
-	_music_btn.custom_minimum_size = Vector2(54, 52)
-	_music_btn.add_theme_font_size_override("font_size", 22)
-	_music_btn.add_theme_stylebox_override("normal", _make_style(Color(0.08, 0.18, 0.14, 0.86), Color(0.36, 0.88, 0.56, 0.85), 12))
-	_music_btn.add_theme_stylebox_override("hover", _make_style(Color(0.12, 0.28, 0.20, 0.94), Color(0.55, 1.0, 0.72), 12))
-	_music_btn.pressed.connect(func(): music_toggle_pressed.emit())
-	tr_h.add_child(_music_btn)
-
-	var reset_btn := Button.new()
-	reset_btn.text = "RESET"
-	reset_btn.custom_minimum_size = Vector2(102, 52)
-	reset_btn.add_theme_font_size_override("font_size", 16)
-	reset_btn.add_theme_stylebox_override("normal", _make_style(Color(0.20, 0.08, 0.08, 0.86), Color(0.95, 0.36, 0.22, 0.80), 12))
-	reset_btn.add_theme_stylebox_override("hover", _make_style(Color(0.32, 0.12, 0.10, 0.94), Color(1.0, 0.55, 0.35), 12))
-	reset_btn.pressed.connect(func(): reset_button_pressed.emit())
-	tr_h.add_child(reset_btn)
-
-	_touch_btn = Button.new()
-	_touch_btn.text = "TOUCH"
-	_touch_btn.custom_minimum_size = Vector2(118, 52)
-	_touch_btn.add_theme_font_size_override("font_size", 16)
-	_touch_btn.add_theme_stylebox_override("normal", _make_style(Color(0.08, 0.12, 0.20, 0.86), Color(0.45, 0.72, 1.0, 0.80), 12))
-	_touch_btn.add_theme_stylebox_override("hover", _make_style(Color(0.14, 0.22, 0.36, 0.94), Color(0.65, 0.88, 1.0), 12))
-	_touch_btn.pressed.connect(func():
-		_touch_enabled = not _touch_enabled
-		_update_touch_visibility()
+	_music_btn = _make_top_btn("♫", Color(0.28, 0.88, 0.56), Color(0.06, 0.14, 0.10, 0.86))
+	_music_btn.pressed.connect(func():
+		music_enabled = not music_enabled
+		_update_music_btn()
+		music_toggled.emit(music_enabled)
 	)
-	tr_h.add_child(_touch_btn)
+	_top_right_grid.add_child(_music_btn)
 
-	var zones_btn := Button.new()
-	zones_btn.text = "ZONES"
-	zones_btn.custom_minimum_size = Vector2(124, 52)
-	zones_btn.add_theme_font_size_override("font_size", 16)
-	zones_btn.add_theme_stylebox_override("normal", _make_style(Color(0.18, 0.13, 0.08, 0.88), Color(1.0, 0.78, 0.38, 0.88), 12))
-	zones_btn.add_theme_stylebox_override("hover", _make_style(Color(0.30, 0.21, 0.11, 0.95), Color(1.0, 0.90, 0.56), 12))
-	zones_btn.pressed.connect(func(): zones_button_pressed.emit())
-	tr_h.add_child(zones_btn)
+	_land_btn = _make_top_btn("⛶", Color(0.54, 0.82, 1.0), Color(0.06, 0.11, 0.18, 0.86))
+	_land_btn.pressed.connect(func(): landscape_pressed.emit())
+	_top_right_grid.add_child(_land_btn)
 
-	# --- TOP-CENTER: Dramatic Callout Banner ---
-	var bc := CenterContainer.new()
-	bc.set_anchors_preset(Control.PRESET_TOP_WIDE)
-	bc.offset_top = 74
-	bc.offset_bottom = 132
-	bc.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_root.add_child(bc)
+	_best_btn = _make_top_btn("BEST", Color(0.98, 0.78, 0.28), Color(0.16, 0.12, 0.05, 0.88))
+	_best_btn.pressed.connect(func(): scoreboard_pressed.emit())
+	_top_right_grid.add_child(_best_btn)
 
-	_banner_panel = PanelContainer.new()
-	_banner_panel.add_theme_stylebox_override("panel", _make_style(Color(0.12, 0.05, 0.04, 0.88), Color(1.0, 0.52, 0.14, 0.95), 14))
-	_banner_panel.visible = false
-	bc.add_child(_banner_panel)
+	_reset_btn = _make_top_btn("RESET", Color(0.96, 0.44, 0.24), Color(0.18, 0.07, 0.05, 0.88))
+	_reset_btn.pressed.connect(func(): reset_pressed.emit())
+	_top_right_grid.add_child(_reset_btn)
 
-	_banner_lbl = Label.new()
-	_banner_lbl.add_theme_font_size_override("font_size", 22)
-	_banner_lbl.add_theme_color_override("font_color", Color(1.0, 0.90, 0.65))
-	_banner_panel.add_child(_banner_lbl)
+	_touch_btn = _make_top_btn("TOUCH", Color(0.46, 0.76, 0.98), Color(0.06, 0.10, 0.16, 0.86))
+	_touch_btn.pressed.connect(func():
+		touch_enabled = not touch_enabled
+		set_touch_mode(touch_enabled)
+		touch_toggled.emit(touch_enabled)
+	)
+	_top_right_grid.add_child(_touch_btn)
 
-	# --- BOTTOM-CENTER: Compact Altitude / Speed / Fire Energy Bar ---
-	var btm := CenterContainer.new()
-	btm.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	btm.offset_top = -98
-	btm.offset_bottom = -28
-	btm.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_root.add_child(btm)
+	_menu_btn = _make_top_btn("ZONES", Color(0.94, 0.72, 0.36), Color(0.14, 0.10, 0.05, 0.88))
+	_menu_btn.pressed.connect(func(): menu_pressed.emit())
+	_top_right_grid.add_child(_menu_btn)
 
-	var btm_panel := PanelContainer.new()
-	btm_panel.add_theme_stylebox_override("panel", _make_style(Color(0.05, 0.06, 0.10, 0.78), Color(0.76, 0.82, 0.94, 0.25), 12))
-	btm.add_child(btm_panel)
+	_top_btns = [_music_btn, _land_btn, _best_btn, _reset_btn, _touch_btn, _menu_btn]
 
-	var btm_v := VBoxContainer.new()
-	btm_v.add_theme_constant_override("separation", 5)
-	btm_panel.add_child(btm_v)
+	# Bottom-Center Telemetry & Fire Energy Bar
+	_bottom_panel = PanelContainer.new()
+	_bottom_panel.add_theme_stylebox_override("panel", _style_box(Color(0.04, 0.05, 0.09, 0.82), Color(0.32, 0.40, 0.54, 0.65), 11, 14, 8))
+	_bottom_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.add_child(_bottom_panel)
 
-	_alt_spd_lbl = Label.new()
-	_alt_spd_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_alt_spd_lbl.text = "ALT 85 m    SPD 180 km/h"
-	_alt_spd_lbl.add_theme_font_size_override("font_size", 15)
-	_alt_spd_lbl.add_theme_color_override("font_color", Color(0.95, 0.96, 1.0))
-	btm_v.add_child(_alt_spd_lbl)
+	var bv := VBoxContainer.new()
+	bv.add_theme_constant_override("separation", 5)
+	_bottom_panel.add_child(bv)
+
+	_telem_lbl = Label.new()
+	_telem_lbl.text = "ALT 92 m   SPD 175 km/h"
+	_telem_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_telem_lbl.add_theme_font_size_override("font_size", 14)
+	_telem_lbl.add_theme_color_override("font_color", Color(0.92, 0.94, 0.98))
+	bv.add_child(_telem_lbl)
 
 	var fire_row := HBoxContainer.new()
-	fire_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	fire_row.add_theme_constant_override("separation", 8)
-	btm_v.add_child(fire_row)
+	bv.add_child(fire_row)
 
 	var fl := Label.new()
 	fl.text = "FIRE"
 	fl.add_theme_font_size_override("font_size", 12)
-	fl.add_theme_color_override("font_color", Color(1.0, 0.64, 0.22))
+	fl.add_theme_color_override("font_color", Color(1.0, 0.56, 0.22))
 	fire_row.add_child(fl)
 
-	var bar_bg := ColorRect.new()
-	bar_bg.custom_minimum_size = Vector2(280, 12)
-	bar_bg.color = Color(0.14, 0.12, 0.16, 0.92)
-	fire_row.add_child(bar_bg)
+	_fire_bar_bg = ColorRect.new()
+	_fire_bar_bg.custom_minimum_size = Vector2(200, 10)
+	_fire_bar_bg.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_fire_bar_bg.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_fire_bar_bg.color = Color(0.16, 0.14, 0.14, 0.9)
+	fire_row.add_child(_fire_bar_bg)
 
 	_fire_bar_fill = ColorRect.new()
-	_fire_bar_fill.position = Vector2.ZERO
-	_fire_bar_fill.size = Vector2(280, 12)
-	_fire_bar_fill.color = Color(1.0, 0.44, 0.08)
-	bar_bg.add_child(_fire_bar_fill)
+	_fire_bar_fill.color = Color(1.0, 0.44, 0.08, 1.0)
+	_fire_bar_fill.size = Vector2(200, 10)
+	_fire_bar_bg.add_child(_fire_bar_fill)
 
-	# Desktop Controls Hint
+	# Desktop controls hint line
 	_hints_lbl = Label.new()
-	_hints_lbl.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	_hints_lbl.offset_top = -24
-	_hints_lbl.offset_bottom = -4
+	_hints_lbl.text = "Mouse / WASD Steer  •  Space Flap  •  Shift Boost  •  Click / F Fire  •  R Roar  •  1/2/3 Cities"
 	_hints_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_hints_lbl.text = "Mouse / WASD Steer  •  Space Flap  •  Shift Dive Boost  •  Click / F Dragon Fire  •  R Roar Blast  •  1/2/3 Cities  •  H Hide Hints"
 	_hints_lbl.add_theme_font_size_override("font_size", 12)
-	_hints_lbl.add_theme_color_override("font_color", Color(0.84, 0.88, 0.96, 0.72))
+	_hints_lbl.add_theme_color_override("font_color", Color(0.84, 0.88, 0.94, 0.78))
+	_hints_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(_hints_lbl)
 
-	_build_touch_controls()
-	_build_victory_overlay()
+	# Top-Center Toast / Landmark Callout Banner
+	_banner_panel = PanelContainer.new()
+	_banner_panel.add_theme_stylebox_override("panel", _style_box(Color(0.10, 0.05, 0.03, 0.90), Color(1.0, 0.52, 0.14, 0.95), 14, 18, 9))
+	_banner_panel.visible = false
+	_banner_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.add_child(_banner_panel)
+
+	_banner_lbl = Label.new()
+	_banner_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_banner_lbl.add_theme_font_size_override("font_size", 20)
+	_banner_lbl.add_theme_color_override("font_color", Color(1.0, 0.92, 0.74))
+	_banner_panel.add_child(_banner_lbl)
+
+func _make_top_btn(txt: String, border_col: Color, bg_col: Color) -> Button:
+	var b := Button.new()
+	b.text = txt
+	b.custom_minimum_size = Vector2(56, 40)
+	b.add_theme_font_size_override("font_size", 13)
+	b.add_theme_color_override("font_color", Color(0.96, 0.96, 0.98))
+	b.add_theme_stylebox_override("normal", _style_box(bg_col, border_col, 9, 10, 6))
+	b.add_theme_stylebox_override("hover", _style_box(bg_col.lightened(0.18), Color(1, 1, 1, 0.9), 9, 10, 6))
+	return b
+
+func _update_music_btn() -> void:
+	_music_btn.text = "♫" if music_enabled else "✕"
+	var col := Color(0.28, 0.88, 0.56) if music_enabled else Color(0.55, 0.55, 0.60)
+	_music_btn.add_theme_stylebox_override("normal", _style_box(Color(0.06, 0.12, 0.09, 0.86), col, 9, 10, 6))
+
+func set_touch_mode(enabled: bool) -> void:
+	touch_enabled = enabled
+	_touch_layer.visible = enabled
+	_hints_lbl.visible = not enabled
+	_touch_btn.text = "TOUCH ON" if enabled else "TOUCH"
+	if dragon:
+		dragon.touch_mode = enabled
+
+func _make_circle_btn(label_txt: String, diameter: float, bg: Color, border: Color, font_sz: int) -> Control:
+	var p := Panel.new()
+	p.custom_minimum_size = Vector2(diameter, diameter)
+	p.size = Vector2(diameter, diameter)
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = bg
+	sb.border_color = border
+	sb.set_border_width_all(3)
+	sb.set_corner_radius_all(int(diameter * 0.5))
+	p.add_theme_stylebox_override("panel", sb)
+
+	var l := Label.new()
+	l.name = "Lbl"
+	l.text = label_txt
+	l.set_anchors_preset(Control.PRESET_FULL_RECT)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	l.add_theme_font_size_override("font_size", font_sz)
+	l.add_theme_color_override("font_color", Color(1, 1, 1, 0.96))
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	p.add_child(l)
+	return p
+
+func _resize_circle_btn(btn: Control, diameter: float, font_sz: int) -> void:
+	btn.custom_minimum_size = Vector2(diameter, diameter)
+	btn.size = Vector2(diameter, diameter)
+	var sb := (btn.get_theme_stylebox("panel") as StyleBoxFlat).duplicate() as StyleBoxFlat
+	sb.set_corner_radius_all(int(diameter * 0.5))
+	btn.add_theme_stylebox_override("panel", sb)
+	var l := btn.get_node_or_null("Lbl") as Label
+	if l:
+		l.add_theme_font_size_override("font_size", font_sz)
 
 func _build_touch_controls() -> void:
-	_touch_container = Control.new()
-	_touch_container.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_touch_container.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_root.add_child(_touch_container)
+	_touch_layer = Control.new()
+	_touch_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_touch_layer.visible = false
+	_touch_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_touch_layer)
 
-	# HUGE 240x240 Left Virtual Thumbstick
-	_stick_outer = Control.new()
-	_stick_outer.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-	_stick_outer.offset_left = 36
-	_stick_outer.offset_top = -276
-	_stick_outer.offset_right = 276
-	_stick_outer.offset_bottom = -36
-	_stick_outer.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_stick_outer.draw.connect(func():
-		var c := Vector2(120, 120)
-		_stick_outer.draw_circle(c, 114, Color(0.04, 0.06, 0.12, 0.56))
-		_stick_outer.draw_arc(c, 114, 0.0, TAU, 56, Color(1.0, 0.88, 0.62, 0.86), 3.5)
-		_stick_outer.draw_arc(c, 68, 0.0, TAU, 40, Color(1.0, 0.88, 0.62, 0.22), 1.5)
-		var ar := Color(1.0, 0.90, 0.66, 0.52)
-		_stick_outer.draw_colored_polygon(PackedVector2Array([c + Vector2(0, -98), c + Vector2(-9, -84), c + Vector2(9, -84)]), ar)
-		_stick_outer.draw_colored_polygon(PackedVector2Array([c + Vector2(0,  98), c + Vector2(-9,  84), c + Vector2(9,  84)]), ar)
-		_stick_outer.draw_colored_polygon(PackedVector2Array([c + Vector2(-98, 0), c + Vector2(-84, -9), c + Vector2(-84, 9)]), ar)
-		_stick_outer.draw_colored_polygon(PackedVector2Array([c + Vector2( 98, 0), c + Vector2( 84, -9), c + Vector2( 84, 9)]), ar)
-	)
-	_touch_container.add_child(_stick_outer)
+	_stick_base = _make_circle_btn("", 220.0, Color(0.08, 0.10, 0.14, 0.44), Color(0.95, 0.85, 0.65, 0.72), 14)
+	_touch_layer.add_child(_stick_base)
 
-	_stick_knob = Control.new()
-	_stick_knob.position = Vector2(72, 72)
-	_stick_knob.size = Vector2(96, 96)
-	_stick_knob.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_stick_knob.draw.connect(func():
-		_stick_knob.draw_circle(Vector2(48, 48), 46, Color(1.0, 0.82, 0.44, 0.78))
-		_stick_knob.draw_arc(Vector2(48, 48), 46, 0.0, TAU, 36, Color(1.0, 0.96, 0.82, 0.95), 3.0)
-	)
-	_stick_outer.add_child(_stick_knob)
+	_stick_knob = _make_circle_btn("", 84.0, Color(0.96, 0.82, 0.56, 0.76), Color(1.0, 1.0, 1.0, 0.92), 12)
+	_touch_layer.add_child(_stick_knob)
 
-	# HUGE Ergonomic Right-Hand Action Buttons
-	var fire_btn := _make_round_btn("FIRE", 136, Color(0.92, 0.30, 0.06, 0.88), Color(1.0, 0.78, 0.42), 24)
-	fire_btn.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	fire_btn.offset_left = -168; fire_btn.offset_top = -170; fire_btn.offset_right = -32; fire_btn.offset_bottom = -34
-	fire_btn.button_down.connect(func():
-		if dragon: dragon.touch_fire = true
-	)
-	fire_btn.button_up.connect(func():
-		if dragon: dragon.touch_fire = false
-	)
-	_touch_container.add_child(fire_btn)
+	_fire_btn = _make_circle_btn("FIRE", 136.0, Color(0.90, 0.28, 0.08, 0.82), Color(1.0, 0.76, 0.36, 0.95), 24)
+	_touch_layer.add_child(_fire_btn)
 
-	var flap_btn := _make_round_btn("FLAP", 120, Color(0.10, 0.46, 0.78, 0.86), Color(0.68, 0.90, 1.0), 21)
-	flap_btn.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	flap_btn.offset_left = -312; flap_btn.offset_top = -148; flap_btn.offset_right = -192; flap_btn.offset_bottom = -28
-	flap_btn.pressed.connect(func():
-		if dragon: dragon.trigger_flap()
-	)
-	_touch_container.add_child(flap_btn)
+	_flap_btn = _make_circle_btn("FLAP", 104.0, Color(0.14, 0.46, 0.82, 0.78), Color(0.68, 0.88, 1.0, 0.92), 18)
+	_touch_layer.add_child(_flap_btn)
 
-	var boost_btn := _make_round_btn("BOOST", 104, Color(0.10, 0.58, 0.38, 0.86), Color(0.60, 1.0, 0.76), 18)
-	boost_btn.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	boost_btn.offset_left = -152; boost_btn.offset_top = -298; boost_btn.offset_right = -48; boost_btn.offset_bottom = -194
-	boost_btn.button_down.connect(func():
-		if dragon: dragon.touch_boost = true
-	)
-	boost_btn.button_up.connect(func():
-		if dragon: dragon.touch_boost = false
-	)
-	_touch_container.add_child(boost_btn)
+	_boost_btn = _make_circle_btn("BOOST", 100.0, Color(0.12, 0.64, 0.38, 0.78), Color(0.64, 1.0, 0.78, 0.92), 16)
+	_touch_layer.add_child(_boost_btn)
 
-	var roar_btn := _make_round_btn("ROAR", 96, Color(0.60, 0.16, 0.48, 0.86), Color(1.0, 0.68, 0.92), 18)
-	roar_btn.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	roar_btn.offset_left = -282; roar_btn.offset_top = -270; roar_btn.offset_right = -186; roar_btn.offset_bottom = -174
-	roar_btn.pressed.connect(func():
-		if dragon: dragon.trigger_roar()
-	)
-	_touch_container.add_child(roar_btn)
+	_roar_btn = _make_circle_btn("ROAR", 98.0, Color(0.64, 0.20, 0.68, 0.80), Color(0.98, 0.72, 1.0, 0.92), 17)
+	_touch_layer.add_child(_roar_btn)
 
-func _make_round_btn(label: String, diameter: int, bg: Color, border: Color, font_sz: int = 18) -> Button:
-	var btn := Button.new()
-	btn.text = label
-	btn.custom_minimum_size = Vector2(diameter, diameter)
-	btn.add_theme_font_size_override("font_size", font_sz)
-	btn.add_theme_color_override("font_color", Color(1.0, 0.98, 0.94))
-	var r := diameter / 2
-	btn.add_theme_stylebox_override("normal", _make_style(bg, border, r, 3))
-	btn.add_theme_stylebox_override("hover", _make_style(bg.lightened(0.14), Color.WHITE, r, 3))
-	btn.add_theme_stylebox_override("pressed", _make_style(bg.lightened(0.28), Color.WHITE, r, 4))
-	btn.focus_mode = Control.FOCUS_NONE
-	return btn
-
-func _update_touch_visibility() -> void:
-	if _touch_container:
-		_touch_container.visible = _touch_enabled
-	if _hints_lbl:
-		_hints_lbl.visible = not _touch_enabled
-	if _touch_btn:
-		_touch_btn.text = "TOUCH ON" if _touch_enabled else "TOUCH"
-	if dragon:
-		dragon.touch_mode = _touch_enabled
-		if _touch_enabled:
-			Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
-
-func set_music_state(on: bool) -> void:
-	_music_on = on
-	if _music_btn:
-		_music_btn.text = "♫" if on else "✕"
-
-func _input(event: InputEvent) -> void:
-	if not visible:
-		return
-	if event is InputEventKey and event.pressed and not event.echo and (event as InputEventKey).keycode == KEY_H:
-		if _hints_lbl:
-			_hints_lbl.visible = not _hints_lbl.visible
-	if not _touch_enabled or dragon == null:
-		return
-
-	var vp_size := get_viewport().get_visible_rect().size
-	if event is InputEventScreenTouch:
-		var st := event as InputEventScreenTouch
-		if st.pressed:
-			if _stick_touch_idx == -1 and st.position.x < vp_size.x * 0.45 and st.position.y > vp_size.y * 0.42:
-				_stick_touch_idx = st.index
-				_stick_default_origin = _stick_outer.global_position + Vector2(120, 120)
-				_stick_origin = st.position
-				_update_stick(st.position)
-		elif st.index == _stick_touch_idx:
-			_stick_touch_idx = -1
-			dragon.touch_steer = Vector2.ZERO
-			_stick_knob.position = Vector2(72, 72)
-	elif event is InputEventScreenDrag:
-		var sd := event as InputEventScreenDrag
-		if sd.index == _stick_touch_idx:
-			_update_stick(sd.position)
 func _build_victory_overlay() -> void:
 	_victory_overlay = Control.new()
 	_victory_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_victory_overlay.visible = false
-	_root.add_child(_victory_overlay)
+	add_child(_victory_overlay)
 
-	var bg := ColorRect.new()
-	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
-	bg.color = Color(0.04, 0.02, 0.02, 0.72)
-	_victory_overlay.add_child(bg)
+	var dim := ColorRect.new()
+	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	dim.color = Color(0.03, 0.02, 0.04, 0.74)
+	_victory_overlay.add_child(dim)
 
-	var cc := CenterContainer.new()
-	cc.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_victory_overlay.add_child(cc)
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_victory_overlay.add_child(center)
 
-	var card := PanelContainer.new()
-	card.add_theme_stylebox_override("panel", _make_style(Color(0.09, 0.05, 0.04, 0.94), Color(1.0, 0.56, 0.16, 0.95), 18, 3))
-	cc.add_child(card)
+	_victory_panel = PanelContainer.new()
+	_victory_panel.custom_minimum_size = Vector2(540, 320)
+	_victory_panel.add_theme_stylebox_override("panel", _style_box(Color(0.09, 0.05, 0.04, 0.95), Color(1.0, 0.62, 0.16, 0.98), 18, 26, 22))
+	center.add_child(_victory_panel)
 
-	var vb := VBoxContainer.new()
-	vb.alignment = BoxContainer.ALIGNMENT_CENTER
-	vb.add_theme_constant_override("separation", 18)
-	card.add_child(vb)
+	var vv := VBoxContainer.new()
+	vv.alignment = BoxContainer.ALIGNMENT_CENTER
+	vv.add_theme_constant_override("separation", 12)
+	_victory_panel.add_child(vv)
+
+	_victory_record_lbl = Label.new()
+	_victory_record_lbl.text = "NEW RECORD!"
+	_victory_record_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_victory_record_lbl.add_theme_font_size_override("font_size", 20)
+	_victory_record_lbl.add_theme_color_override("font_color", Color(1.0, 0.88, 0.28))
+	_victory_record_lbl.visible = false
+	vv.add_child(_victory_record_lbl)
 
 	_victory_title = Label.new()
-	_victory_title.text = "CITY REDUCED TO ASHES"
+	_victory_title.text = "LONDON WIPED OUT"
 	_victory_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_victory_title.add_theme_font_size_override("font_size", 42)
-	_victory_title.add_theme_color_override("font_color", Color(1.0, 0.84, 0.44))
-	vb.add_child(_victory_title)
+	_victory_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_victory_title.add_theme_font_size_override("font_size", 40)
+	_victory_title.add_theme_color_override("font_color", Color(1.0, 0.86, 0.44))
+	vv.add_child(_victory_title)
+
+	_victory_time_lbl = Label.new()
+	_victory_time_lbl.text = "01:24.6"
+	_victory_time_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_victory_time_lbl.add_theme_font_size_override("font_size", 36)
+	_victory_time_lbl.add_theme_color_override("font_color", Color(1.0, 1.0, 1.0))
+	vv.add_child(_victory_time_lbl)
 
 	_victory_stats = Label.new()
-	_victory_stats.text = "Time 00:00  •  0 Structures Destroyed"
+	_victory_stats.text = "GOLD PAR  •  Personal Best 01:24.6  •  100% Destroyed"
 	_victory_stats.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_victory_stats.add_theme_font_size_override("font_size", 20)
-	_victory_stats.add_theme_color_override("font_color", Color(0.96, 0.90, 0.82))
-	vb.add_child(_victory_stats)
+	_victory_stats.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_victory_stats.add_theme_font_size_override("font_size", 16)
+	_victory_stats.add_theme_color_override("font_color", Color(0.92, 0.86, 0.80))
+	vv.add_child(_victory_stats)
 
-	var row := HBoxContainer.new()
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_theme_constant_override("separation", 18)
-	vb.add_child(row)
+	_victory_btn_row = HBoxContainer.new()
+	_victory_btn_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	_victory_btn_row.add_theme_constant_override("separation", 12)
+	vv.add_child(_victory_btn_row)
 
 	var next_btn := Button.new()
 	next_btn.text = "NEXT CITY"
-	next_btn.custom_minimum_size = Vector2(210, 62)
-	next_btn.add_theme_font_size_override("font_size", 20)
-	next_btn.add_theme_stylebox_override("normal", _make_style(Color(0.76, 0.28, 0.06, 0.95), Color(1.0, 0.82, 0.42), 14, 3))
-	next_btn.add_theme_stylebox_override("hover", _make_style(Color(0.92, 0.36, 0.08, 1.0), Color.WHITE, 14, 3))
-	next_btn.pressed.connect(func(): next_city_pressed.emit())
-	row.add_child(next_btn)
+	next_btn.custom_minimum_size = Vector2(158, 52)
+	next_btn.add_theme_font_size_override("font_size", 17)
+	next_btn.add_theme_color_override("font_color", Color(1, 1, 1))
+	next_btn.add_theme_stylebox_override("normal", _style_box(Color(0.84, 0.34, 0.08, 0.96), Color(1.0, 0.78, 0.38), 12, 14, 10))
+	next_btn.pressed.connect(func():
+		hide_victory()
+		next_city_pressed.emit()
+	)
+	_victory_btn_row.add_child(next_btn)
 
 	var again_btn := Button.new()
 	again_btn.text = "PLAY AGAIN"
-	again_btn.custom_minimum_size = Vector2(210, 62)
-	again_btn.add_theme_font_size_override("font_size", 20)
-	again_btn.add_theme_stylebox_override("normal", _make_style(Color(0.14, 0.16, 0.24, 0.95), Color(0.68, 0.80, 1.0), 14, 3))
-	again_btn.add_theme_stylebox_override("hover", _make_style(Color(0.22, 0.26, 0.38, 1.0), Color.WHITE, 14, 3))
-	again_btn.pressed.connect(func(): reset_button_pressed.emit())
-	row.add_child(again_btn)
+	again_btn.custom_minimum_size = Vector2(158, 52)
+	again_btn.add_theme_font_size_override("font_size", 17)
+	again_btn.add_theme_color_override("font_color", Color(1, 1, 1))
+	again_btn.add_theme_stylebox_override("normal", _style_box(Color(0.16, 0.24, 0.34, 0.95), Color(0.55, 0.82, 1.0), 12, 14, 10))
+	again_btn.pressed.connect(func():
+		hide_victory()
+		reset_pressed.emit()
+	)
+	_victory_btn_row.add_child(again_btn)
 
-func show_victory(title: String, stats_text: String) -> void:
-	if _victory_title: _victory_title.text = title
-	if _victory_stats: _victory_stats.text = stats_text
-	if _victory_overlay: _victory_overlay.visible = true
-	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
+	var sc_btn := Button.new()
+	sc_btn.text = "BEST TIMES"
+	sc_btn.custom_minimum_size = Vector2(138, 52)
+	sc_btn.add_theme_font_size_override("font_size", 16)
+	sc_btn.add_theme_color_override("font_color", Color(1.0, 0.90, 0.54))
+	sc_btn.add_theme_stylebox_override("normal", _style_box(Color(0.18, 0.14, 0.06, 0.95), Color(0.98, 0.78, 0.28), 12, 12, 10))
+	sc_btn.pressed.connect(func(): scoreboard_pressed.emit())
+	_victory_btn_row.add_child(sc_btn)
+
+func _build_scoreboard_overlay() -> void:
+	_score_overlay = Control.new()
+	_score_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_score_overlay.visible = false
+	add_child(_score_overlay)
+
+	var dim := ColorRect.new()
+	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	dim.color = Color(0.02, 0.03, 0.06, 0.78)
+	_score_overlay.add_child(dim)
+
+	var sc := ScrollContainer.new()
+	sc.set_anchors_preset(Control.PRESET_FULL_RECT)
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_score_overlay.add_child(sc)
+
+	var center := CenterContainer.new()
+	center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	center.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	sc.add_child(center)
+
+	_score_panel = PanelContainer.new()
+	_score_panel.custom_minimum_size = Vector2(780, 420)
+	_score_panel.add_theme_stylebox_override("panel", _style_box(Color(0.06, 0.08, 0.13, 0.96), Color(0.98, 0.74, 0.28, 0.95), 16, 22, 18))
+	center.add_child(_score_panel)
+
+	var sv := VBoxContainer.new()
+	sv.add_theme_constant_override("separation", 14)
+	_score_panel.add_child(sv)
+
+	var hdr := Label.new()
+	hdr.text = "FASTEST CITY WIPEOUTS — BEST TIMES"
+	hdr.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hdr.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	hdr.add_theme_font_size_override("font_size", 26)
+	hdr.add_theme_color_override("font_color", Color(1.0, 0.88, 0.48))
+	sv.add_child(hdr)
+
+	_score_cols = BoxContainer.new()
+	_score_cols.alignment = BoxContainer.ALIGNMENT_CENTER
+	_score_cols.add_theme_constant_override("separation", 14)
+	sv.add_child(_score_cols)
+
+	var cities := [
+		{ "id": "london", "name": "LONDON", "col": Color(0.94, 0.68, 0.34) },
+		{ "id": "newyork", "name": "NEW YORK", "col": Color(0.46, 0.78, 0.98) },
+		{ "id": "tokyo", "name": "TOKYO", "col": Color(0.96, 0.42, 0.66) },
+	]
+	for c in cities:
+		var cp := PanelContainer.new()
+		cp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		cp.add_theme_stylebox_override("panel", _style_box(Color(0.09, 0.11, 0.17, 0.92), c["col"], 12, 14, 12))
+		_score_cols.add_child(cp)
+
+		var cv := VBoxContainer.new()
+		cv.add_theme_constant_override("separation", 6)
+		cp.add_child(cv)
+
+		var cl := Label.new()
+		cl.text = c["name"]
+		cl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		cl.add_theme_font_size_override("font_size", 20)
+		cl.add_theme_color_override("font_color", c["col"])
+		cv.add_child(cl)
+
+		var body := Label.new()
+		body.text = "No wipeouts yet"
+		body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		body.add_theme_font_size_override("font_size", 14)
+		body.add_theme_color_override("font_color", Color(0.90, 0.93, 0.98))
+		cv.add_child(body)
+		_score_city_bodies[c["id"]] = body
+
+	var close_btn := Button.new()
+	close_btn.text = "CLOSE"
+	close_btn.custom_minimum_size = Vector2(180, 48)
+	close_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	close_btn.add_theme_font_size_override("font_size", 17)
+	close_btn.add_theme_color_override("font_color", Color(1, 1, 1))
+	close_btn.add_theme_stylebox_override("normal", _style_box(Color(0.84, 0.34, 0.08, 0.96), Color(1.0, 0.78, 0.38), 11, 16, 8))
+	close_btn.pressed.connect(func(): hide_scoreboard())
+	sv.add_child(close_btn)
+
+func show_scoreboard(sb: ScoreboardManager) -> void:
+	for zid in ["london", "newyork", "tokyo"]:
+		var times: Array = sb.get_times(zid)
+		var par: Dictionary = sb.get_par(zid)
+		var lines := PackedStringArray()
+		if times.is_empty():
+			lines.append("PB:  --:--.-")
+			lines.append("No 100% wipeout yet!")
+		else:
+			lines.append("PB:  " + ScoreboardManager.format_time(float(times[0])))
+			for idx in times.size():
+				lines.append("#%d   %s" % [idx + 1, ScoreboardManager.format_time(float(times[idx]))])
+		lines.append("")
+		lines.append("TARGET PAR TIMES")
+		lines.append("Gold    " + ScoreboardManager.format_time(par["gold"]))
+		lines.append("Silver  " + ScoreboardManager.format_time(par["silver"]))
+		lines.append("Bronze  " + ScoreboardManager.format_time(par["bronze"]))
+		(_score_city_bodies[zid] as Label).text = "
+".join(lines)
+	_score_overlay.visible = true
+	_apply_responsive_layout()
+
+func hide_scoreboard() -> void:
+	_score_overlay.visible = false
+
+func show_victory(title_text: String, time_text: String, stats_text: String, is_new_record: bool) -> void:
+	_victory_title.text = title_text
+	_victory_time_lbl.text = time_text
+	_victory_stats.text = stats_text
+	_victory_record_lbl.visible = is_new_record
+	_victory_overlay.visible = true
+	_apply_responsive_layout()
 
 func hide_victory() -> void:
-	if _victory_overlay: _victory_overlay.visible = false
+	_victory_overlay.visible = false
 
-func _update_stick(pos: Vector2) -> void:
-	var delta := pos - _stick_origin
-	if delta.length() > _stick_radius:
-		delta = delta.normalized() * _stick_radius
-	var norm := delta / _stick_radius
-	dragon.touch_steer = Vector2(norm.x, -norm.y)
-	_stick_knob.position = Vector2(72, 72) + delta * 0.68
+func _apply_responsive_layout() -> void:
+	if not _root:
+		return
+	var vp := get_viewport().get_visible_rect().size
+	if vp.x < 10.0 or vp.y < 10.0:
+		return
+	var is_portrait := vp.y > vp.x
+	var is_narrow := is_portrait or vp.x < 900.0
+	# In portrait with canvas_items+expand, logical vp is ~1600x3200 — scale UI up by p_scale so it's big & thumb-friendly on phones!
+	var p_scale := clampf(vp.y / 1200.0, 1.35, 2.35) if is_portrait else 1.0
+	var pad := 24.0 * p_scale if is_portrait else 18.0
+	var top_safe := 28.0 * p_scale if is_portrait else 14.0
 
-func set_zone_stats(zone_name: String, burning: int, destroyed_pct: int) -> void:
-	if _zone_lbl:
-		_zone_lbl.text = zone_name.to_upper()
-	if _stats_lbl:
-		_stats_lbl.text = "BURNING %d  •  DESTROYED %d%%" % [burning, destroyed_pct]
-	if _dest_fill:
-		_dest_fill.size.x = 246.0 * clampf(float(destroyed_pct) / 100.0, 0.0, 1.0)
-		_dest_fill.color = Color(1.0, 0.56, 0.12).lerp(Color(0.95, 0.14, 0.08), clampf(float(destroyed_pct) / 100.0, 0.0, 1.0))
+	# 1. Top-Left Destruction & Speedrun Card
+	var zp_w := clampf(vp.x * 0.48, 320.0, 740.0) if is_portrait else 296.0
+	_zone_panel.position = Vector2(pad, top_safe)
+	_zone_panel.custom_minimum_size = Vector2(zp_w, 0.0)
+	_zone_panel.size = Vector2(zp_w, 0.0)
+	_zone_lbl.add_theme_font_size_override("font_size", int(round(16.0 * p_scale)))
+	_timer_lbl.add_theme_font_size_override("font_size", int(round(19.0 * p_scale)))
+	_stats_lbl.add_theme_font_size_override("font_size", int(round(13.0 * p_scale)))
+	_destroy_bar_bg.custom_minimum_size = Vector2(zp_w - 32.0, int(round(11.0 * p_scale)))
 
-func show_banner(text: String, duration: float = 3.2) -> void:
-	if _banner_lbl and _banner_panel:
-		_banner_lbl.text = text
-		_banner_panel.visible = true
-		_banner_panel.modulate.a = 1.0
-		_banner_timer = duration
+	# 2. Top-Right Buttons (3x2 grid in portrait, 6x1 row in landscape/desktop!)
+	_top_right_grid.columns = 3 if is_narrow else 6
+	var btn_w := (vp.x * 0.145) if is_portrait else 68.0
+	var btn_h := (42.0 * p_scale) if is_portrait else 40.0
+	for b in _top_btns:
+		var bt := b as Button
+		bt.custom_minimum_size = Vector2(btn_w if (is_portrait or bt.text.length() > 2) else 42.0, btn_h)
+		bt.add_theme_font_size_override("font_size", int(round(13.5 * p_scale)))
+	var grid_w := (btn_w * 3.0 + 18.0) if is_narrow else (btn_w * 4.0 + 92.0 + 36.0)
+	_top_right_grid.position = Vector2(vp.x - grid_w - pad, top_safe)
+
+	# 3. Top-Center Banner (well below top cards so zero overlap!)
+	var banner_y := (top_safe + btn_h * 2.0 + 36.0) if is_portrait else (top_safe + 62.0)
+	var bw := clampf(vp.x - pad * 2.0, 260.0, 960.0 if is_portrait else 460.0)
+	_banner_panel.custom_minimum_size = Vector2(bw, 0.0)
+	_banner_panel.position = Vector2((vp.x - bw) * 0.5, banner_y)
+	_banner_lbl.add_theme_font_size_override("font_size", int(round(19.0 * p_scale)))
+
+	# 4. Bottom-Center Telemetry Pill
+	var bp_w := clampf(vp.x * 0.56, 320.0, 820.0) if is_portrait else 330.0
+	var bp_h := 72.0 * p_scale if is_portrait else 64.0
+	var bp_y := vp.y - bp_h - (28.0 * p_scale if is_portrait else (28.0 if not touch_enabled else 14.0))
+	_bottom_panel.custom_minimum_size = Vector2(bp_w, 0.0)
+	_bottom_panel.size = Vector2(bp_w, 0.0)
+	_bottom_panel.position = Vector2((vp.x - bp_w) * 0.5, bp_y)
+	_fire_bar_bg.custom_minimum_size = Vector2(bp_w - 96.0 * p_scale, int(round(10.0 * p_scale)))
+	_telem_lbl.add_theme_font_size_override("font_size", int(round(14.0 * p_scale)))
+
+	_hints_lbl.position = Vector2(16.0, vp.y - 26.0)
+	_hints_lbl.size = Vector2(vp.x - 32.0, 22.0)
+
+	# 5. Responsive Touch Controls (Huge & thumb-friendly in BOTH Portrait AND Landscape!)
+	if is_portrait:
+		var stick_d := vp.x * 0.36
+		_stick_radius = stick_d * 0.5
+		_resize_circle_btn(_stick_base, stick_d, 18)
+		_resize_circle_btn(_stick_knob, stick_d * 0.40, 16)
+		var ctrl_bottom := bp_y - 28.0 * p_scale
+		_stick_center = Vector2(pad + _stick_radius + 10.0, ctrl_bottom - _stick_radius)
+		_stick_base.position = _stick_center - Vector2(_stick_radius, _stick_radius)
+		_stick_knob.position = _stick_center - _stick_knob.size * 0.5
+
+		var fd := vp.x * 0.25
+		var sd := fd * 0.78
+		_resize_circle_btn(_fire_btn, fd, int(round(24.0 * p_scale)))
+		_resize_circle_btn(_flap_btn, sd, int(round(18.0 * p_scale)))
+		_resize_circle_btn(_boost_btn, sd, int(round(16.0 * p_scale)))
+		_resize_circle_btn(_roar_btn, sd, int(round(17.0 * p_scale)))
+
+		var rx := vp.x - pad - fd
+		var fy := ctrl_bottom - fd
+		_fire_btn.position = Vector2(rx, fy)
+		_flap_btn.position = Vector2(rx - sd - 20.0, fy + (fd - sd))
+		_boost_btn.position = Vector2(rx + (fd - sd) * 0.5, fy - sd - 22.0)
+		_roar_btn.position = Vector2(rx - sd - 20.0, fy - sd - 14.0)
+	else:
+		var scale_f := clampf(vp.y / 840.0, 0.58, 1.05)
+		var stick_d := 224.0 * scale_f
+		_stick_radius = stick_d * 0.5
+		_resize_circle_btn(_stick_base, stick_d, 14)
+		_resize_circle_btn(_stick_knob, 84.0 * scale_f, 12)
+		_stick_center = Vector2(pad + _stick_radius + 14.0, vp.y - pad - _stick_radius - 10.0)
+		_stick_base.position = _stick_center - Vector2(_stick_radius, _stick_radius)
+		_stick_knob.position = _stick_center - _stick_knob.size * 0.5
+
+		var fd := 136.0 * scale_f
+		var fl_d := 104.0 * scale_f
+		var bo_d := 100.0 * scale_f
+		var ro_d := 98.0 * scale_f
+		_resize_circle_btn(_fire_btn, fd, int(round(23.0 * scale_f)))
+		_resize_circle_btn(_flap_btn, fl_d, int(round(18.0 * scale_f)))
+		_resize_circle_btn(_boost_btn, bo_d, int(round(16.0 * scale_f)))
+		_resize_circle_btn(_roar_btn, ro_d, int(round(16.0 * scale_f)))
+
+		var rx := vp.x - pad - fd - 10.0
+		var fy := vp.y - pad - fd - 10.0
+		_fire_btn.position = Vector2(rx, fy)
+		_flap_btn.position = Vector2(rx - fl_d - 16.0 * scale_f, fy + (fd - fl_d))
+		_boost_btn.position = Vector2(rx + (fd - bo_d) * 0.5, fy - bo_d - 14.0 * scale_f)
+		_roar_btn.position = Vector2(rx - ro_d - 16.0 * scale_f, fy - ro_d - 8.0 * scale_f)
+
+	# 6. Responsive Overlays (Victory & Scoreboard)
+	_victory_panel.custom_minimum_size = Vector2(clampf(vp.x - pad * 2.0, 320.0, 1100.0 if is_portrait else 560.0), 0.0)
+	_victory_title.add_theme_font_size_override("font_size", int(round(34.0 * p_scale)))
+	_victory_time_lbl.add_theme_font_size_override("font_size", int(round(32.0 * p_scale)))
+
+	_score_panel.custom_minimum_size = Vector2(clampf(vp.x - pad * 2.0, 320.0, 1200.0 if is_portrait else 820.0), 0.0)
+	_score_cols.vertical = is_portrait or vp.x < 720.0
+
+func _point_in_ctrl(pt: Vector2, ctrl: Control) -> bool:
+	return Rect2(ctrl.global_position, ctrl.size).grow(12.0).has_point(pt)
+
+func _input(event: InputEvent) -> void:
+	if not touch_enabled or not dragon or not dragon.active:
+		return
+	if _victory_overlay.visible or _score_overlay.visible:
+		return
+
+	if event is InputEventScreenTouch:
+		var st := event as InputEventScreenTouch
+		var p := st.position
+		var vp := get_viewport().get_visible_rect().size
+		if st.pressed:
+			if _point_in_ctrl(p, _fire_btn):
+				_touch_fire_id = st.index
+				dragon.touch_fire = true
+			elif _point_in_ctrl(p, _boost_btn):
+				_touch_boost_id = st.index
+				dragon.touch_boost = true
+			elif _point_in_ctrl(p, _flap_btn):
+				dragon.trigger_flap()
+			elif _point_in_ctrl(p, _roar_btn):
+				dragon.trigger_roar()
+			elif p.x < vp.x * 0.50 and p.y > vp.y * 0.36 and _stick_touch_id == -1:
+				_stick_touch_id = st.index
+				_update_stick(p)
+		else:
+			if st.index == _stick_touch_id:
+				_stick_touch_id = -1
+				dragon.touch_steer = Vector2.ZERO
+				_stick_knob.position = _stick_center - _stick_knob.size * 0.5
+			elif st.index == _touch_fire_id:
+				_touch_fire_id = -1
+				dragon.touch_fire = false
+			elif st.index == _touch_boost_id:
+				_touch_boost_id = -1
+				dragon.touch_boost = false
+	elif event is InputEventScreenDrag:
+		var sd := event as InputEventScreenDrag
+		if sd.index == _stick_touch_id:
+			_update_stick(sd.position)
+
+func _update_stick(p: Vector2) -> void:
+	var delta := p - _stick_center
+	var max_r := _stick_radius * 0.78
+	if delta.length() > max_r:
+		delta = delta.normalized() * max_r
+	_stick_knob.position = _stick_center + delta - _stick_knob.size * 0.5
+	dragon.touch_steer = Vector2(delta.x / max_r, -delta.y / max_r)
+
+func set_zone_stats(zone_name: String, burning: int, destroyed_pct: int, elapsed: float) -> void:
+	_zone_lbl.text = zone_name.to_upper()
+	_timer_lbl.text = ScoreboardManager.format_time(elapsed)
+	_stats_lbl.text = "BURNING %d  •  DESTROYED %d%%" % [burning, destroyed_pct]
+	var max_w := _destroy_bar_bg.size.x if _destroy_bar_bg.size.x > 10.0 else _destroy_bar_bg.custom_minimum_size.x
+	_destroy_bar_fill.size = Vector2(max_w * clampf(float(destroyed_pct) / 100.0, 0.0, 1.0), _destroy_bar_bg.custom_minimum_size.y)
+
+func show_banner(msg: String, duration: float = 3.0) -> void:
+	_banner_lbl.text = msg
+	_banner_panel.visible = true
+	_banner_timer = duration
 
 func _draw_speed_lines() -> void:
-	if dragon == null or not dragon.active:
+	if not dragon or not dragon.active:
 		return
-	var ratio := clampf((dragon.speed - 76.0) / 56.0, 0.0, 1.0)
-	if ratio <= 0.02:
+	var frac := clampf((dragon.speed - 75.0) / 55.0, 0.0, 1.0)
+	if frac <= 0.05:
 		return
-	var sz := _speed_lines.size
-	var c := sz * 0.5
-	var rad := sz.length() * 0.52
-	var col := Color(1.0, 0.88, 0.68, ratio * 0.24)
-	for i in 22:
-		var a := float(i) * (TAU / 22.0) + sin(Time.get_ticks_msec() * 0.004 + float(i)) * 0.04
-		var p1 := c + Vector2(cos(a), sin(a)) * (rad * (0.64 - ratio * 0.14))
-		var p2 := c + Vector2(cos(a), sin(a)) * (rad * 1.05)
-		_speed_lines.draw_line(p1, p2, col, 2.0)
+	var vp := get_viewport().get_visible_rect().size
+	var c := vp * 0.5
+	var col := Color(1.0, 0.90, 0.72, frac * 0.24)
+	for i in 16:
+		var ang := float(i) / 16.0 * TAU
+		var dir := Vector2(cos(ang), sin(ang))
+		var r0 := minf(vp.x, vp.y) * 0.36
+		var r1 := maxf(vp.x, vp.y) * 0.65
+		_speed_lines.draw_line(c + dir * r0, c + dir * r1, col, 2.0)
 
 func _process(delta: float) -> void:
 	if _banner_timer > 0.0:
 		_banner_timer -= delta
-		if _banner_panel:
-			_banner_panel.modulate.a = clampf(_banner_timer * 1.5, 0.0, 1.0)
-		if _banner_timer <= 0.0 and _banner_panel:
+		if _banner_timer <= 0.0:
 			_banner_panel.visible = false
-	if dragon == null:
-		return
-	var alt := int(round(dragon.position.y))
-	var kmh := int(round(dragon.speed * 3.1))
-	_alt_spd_lbl.text = "ALT %d m    SPD %d km/h" % [alt, kmh]
-	_fire_bar_fill.size.x = 280.0 * clampf(dragon.fire_energy, 0.0, 1.0)
-	_fire_bar_fill.color = Color(1.0, 0.72, 0.18) if dragon.is_firing else Color(1.0, 0.42, 0.08)
-	_speed_lines.queue_redraw()
+	if dragon:
+		var alt := int(round(dragon.position.y))
+		var spd := int(round(dragon.speed * 3.1))
+		_telem_lbl.text = "ALT %d m   SPD %d km/h" % [alt, spd]
+		var fw := _fire_bar_bg.size.x if _fire_bar_bg.size.x > 10.0 else _fire_bar_bg.custom_minimum_size.x
+		_fire_bar_fill.size = Vector2(fw * clampf(dragon.fire_energy, 0.0, 1.0), 10.0)
+		_speed_lines.queue_redraw()

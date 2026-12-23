@@ -23,6 +23,7 @@ func start_prewarm(cam: Camera3D) -> void:
 		"res://assets/shaders/billboard_fire.gdshader",
 		"res://assets/shaders/billboard_smoke.gdshader",
 		"res://assets/shaders/roar_shockwave.gdshader",
+		"res://assets/shaders/pedestrian.gdshader",
 	]
 	var quad := QuadMesh.new()
 	quad.size = Vector2(0.02, 0.02)
