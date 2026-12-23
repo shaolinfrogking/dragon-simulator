@@ -6,6 +6,7 @@ var _dragon: DragonController
 var _menu: MainMenuUI
 var _hud: GameHUD
 var _world_env: WorldEnvironment
+var _weather: WeatherSystem
 
 var _current_zone: Dictionary = {}
 var _current_zone_id := "london"
@@ -33,6 +34,9 @@ func _ready() -> void:
 
 	_world_env = WorldBuilder.make_world_environment()
 	add_child(_world_env)
+
+	_weather = WeatherSystem.new()
+	add_child(_weather)
 
 	_audio = AudioController.new()
 	add_child(_audio)
@@ -176,6 +180,8 @@ func _load_zone(zone_id: String, start_flying: bool) -> void:
 	add_child(_current_zone["root"])
 	_dragon.set_sun_dir(_current_zone.get("sun_dir", Vector3(-0.6, 0.35, -0.7)))
 	_dragon.reset_pose(_current_zone["spawn_pos"], _current_zone["spawn_yaw"], _current_zone["spawn_pitch"])
+	if _weather:
+		_weather.setup(String(_current_zone.get("weather", "none")))
 	_dragon.active = start_flying
 	_hud.set_zone_stats(_current_zone["name"], 0, 0, 0.0)
 	if start_flying:
@@ -219,6 +225,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			_load_zone("dubai", true)
 		elif kc == KEY_5:
 			_load_zone("reykjavik", true)
+		elif _qa_mode and kc == KEY_F7:
+			if _weather and _dragon and _dragon.camera:
+				_weather.trigger_lightning_now(_dragon.camera.global_position, -_dragon.camera.global_transform.basis.z)
 		elif _qa_mode and kc == KEY_F8:
 			var _qb: CityBurner = _current_zone.get("burner")
 			if _qb:
@@ -270,6 +279,25 @@ func _process(delta: float) -> void:
 		elif is_instance_valid(nd):
 			nd.queue_free()
 	_flashes = keep_fl
+
+	# Update Compatibility-safe camera-anchored weather particles & thunderstorm lightning
+	if _weather and _dragon and _dragon.camera:
+		var cam_pos := _dragon.camera.global_position
+		var cam_fwd := -_dragon.camera.global_transform.basis.z
+		_weather.step(delta, cam_pos, cam_fwd)
+		if _weather.mode == "thunderstorm":
+			var lflash := _weather.get_flash_intensity()
+			var ldir := _weather.get_flash_dir()
+			if _current_zone.has("sky_mat") and _current_zone["sky_mat"] is ShaderMaterial:
+				var sm := _current_zone["sky_mat"] as ShaderMaterial
+				sm.set_shader_parameter("lightning_flash", lflash)
+				sm.set_shader_parameter("lightning_dir", ldir)
+			for key in ["world_mat", "city_mat", "water_mat", "clouds_mat"]:
+				if _current_zone.has(key) and _current_zone[key] is ShaderMaterial:
+					(_current_zone[key] as ShaderMaterial).set_shader_parameter("lightning_flash", lflash)
+			for gm in _current_zone.get("ground_mats", []):
+				if gm is ShaderMaterial:
+					(gm as ShaderMaterial).set_shader_parameter("lightning_flash", lflash)
 
 	# Core City Burning & Reactive People Update
 	if _current_zone.has("burner"):

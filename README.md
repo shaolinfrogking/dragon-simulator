@@ -1,4 +1,4 @@
-# Dragon Simulator (v9, Five Iconic Cities Edition)
+# Dragon Simulator (v10, Dynamic Weather and Skylines Edition)
 
 A high speed, 3D first person dragon flight and city destruction game built with **Godot 4.3** for desktop and mobile web browsers.
 
@@ -6,7 +6,17 @@ Play live on GitHub Pages at **https://shaolinfrogking.github.io/dragon-simulato
 
 ---
 
-## What Is New in v9
+## What Is New in v10
+
+* **Unmistakable Weather and Skylines Across All Five Cities.** Every city in the five city campaign now has its own dramatic atmosphere from the first second in the air.
+  * **London** brings thick slate amber London fog and diagonal hammering rain, with Big Ben, Tower Bridge, The Shard and the London Eye looming through the mist as fires glow warmly underneath.
+  * **New York** transforms Manhattan into a neon drenched electric midnight skyline under a heavy thunderstorm with driving rain, glowing cyan, magenta and amber Midtown signage and periodic forked lightning bolts that light up the storm clouds and Statue of Liberty.
+  * **Tokyo** plunges the bay into a heavy swirling snowstorm beneath an icy blue violet winter sky, with boosted pink, cyan and gold neon towers glowing right through the drifting snow.
+  * **Dubai** keeps its golden desert sunset and **Reykjavik** keeps its shimmering green and teal Aurora Borealis overhead.
+
+---
+
+## Earlier Highlights from v9
 
 * **Five Iconic Cities in Linear Campaign Order.** Fly straight from the home screen through **London**, **New York**, **Tokyo**, **Dubai** and **Reykjavik** back to back, culminating in the **Grand Conqueror** ending.
 * **Two Brand New Cities.**

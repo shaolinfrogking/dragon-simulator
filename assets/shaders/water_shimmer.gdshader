@@ -9,7 +9,9 @@ uniform vec3 sun_color = vec3(1.0, 0.76, 0.46);
 uniform vec3 fog_color = vec3(0.42, 0.40, 0.48);
 uniform float fog_start = 260.0;
 uniform float fog_end = 1950.0;
+uniform float fog_max = 0.90;
 uniform float city_fire_glow = 0.0;
+uniform float lightning_flash = 0.0;
 
 varying vec3 v_world_pos;
 
@@ -29,14 +31,16 @@ void fragment() {
 	float fres = pow(1.0 - max(dot(n, view_dir), 0.0), 3.4);
 
 	vec3 refl = mix(reflect_color, vec3(1.0, 0.42, 0.10), clamp(city_fire_glow * 0.65, 0.0, 0.65));
+	refl += vec3(0.58, 0.80, 1.0) * lightning_flash * 0.95;
 	vec3 col = mix(deep_color, refl, clamp(fres * 0.88 + 0.14, 0.0, 0.94));
 
-	// Crisp glinting sun path across choppy waves
+	// Crisp glinting sun/moon path across choppy waves
 	vec3 h = normalize(l + view_dir);
 	float spec = pow(max(dot(n, h), 0.0), 56.0);
 	col += sun_color * spec * 1.35;
 
 	float dist = length(CAMERA_POSITION_WORLD - v_world_pos);
 	float fog_f = 1.0 - exp(-max(dist - fog_start, 0.0) / max(fog_end - fog_start, 1.0));
-	ALBEDO = mix(col, fog_color, clamp(fog_f * 0.90, 0.0, 0.90));
+	vec3 active_fog = fog_color + vec3(0.32, 0.44, 0.64) * lightning_flash * 0.55;
+	ALBEDO = mix(col, active_fog, clamp(fog_f * fog_max, 0.0, fog_max));
 }

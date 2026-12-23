@@ -6,28 +6,38 @@ static func build() -> Dictionary:
 	root.name = "Zone_Tokyo"
 
 	var theme := {
-		"sun_dir": Vector3(-0.76, 0.18, -0.62).normalized(),
-		"sun_color": Color(1.0, 0.70, 0.56),
-		"ambient_color": Color(0.22, 0.24, 0.38),
-		"fog_color": Color(0.32, 0.25, 0.39),
-		"zenith_color": Color(0.03, 0.05, 0.14),
-		"mid_color": Color(0.15, 0.15, 0.29),
-		"horizon_color": Color(0.64, 0.34, 0.38),
-		"nadir_color": Color(0.04, 0.05, 0.10),
-		"water_deep": Color(0.025, 0.05, 0.10),
-		"water_shallow": Color(0.07, 0.11, 0.19),
-		"city_refl": Color(0.96, 0.44, 0.72),
-		"street_glow": Color(0.98, 0.48, 0.68),
-		"lamp_color": Color(1.0, 0.78, 0.56, 0.0),
-		"window_a": Color(0.92, 0.76, 0.54),
-		"window_b": Color(0.44, 0.76, 0.88),
-		"window_density": 0.60,
-		"cloud_top": Color(0.92, 0.74, 0.72),
-		"cloud_bottom": Color(0.24, 0.22, 0.34),
-		"star_intensity": 0.42,
-		"fog_start": 240.0,
-		"fog_end": 1950.0,
-		"water_reflect": Color(0.56, 0.30, 0.48),
+		"sun_dir": Vector3(-0.52, 0.34, -0.78).normalized(),
+		"sun_color": Color(0.72, 0.86, 1.0),
+		"ambient_color": Color(0.28, 0.34, 0.54),
+		"fog_color": Color(0.23, 0.27, 0.48),
+		"zenith_color": Color(0.03, 0.06, 0.19),
+		"mid_color": Color(0.11, 0.16, 0.38),
+		"horizon_color": Color(0.32, 0.34, 0.60),
+		"nadir_color": Color(0.05, 0.08, 0.18),
+		"water_deep": Color(0.02, 0.05, 0.14),
+		"water_shallow": Color(0.08, 0.14, 0.28),
+		"city_refl": Color(1.0, 0.32, 0.78),
+		"street_glow": Color(1.0, 0.34, 0.78),
+		"lamp_color": Color(0.60, 0.92, 1.0, 0.0),
+		"window_a": Color(1.0, 0.38, 0.78),
+		"window_b": Color(0.34, 0.92, 1.0),
+		"window_density": 0.72,
+		"cloud_top": Color(0.48, 0.56, 0.80),
+		"cloud_bottom": Color(0.18, 0.22, 0.42),
+		"cloud_alpha": 0.68,
+		"star_intensity": 0.06,
+		"sun_strength": 0.06,
+		"cloud_cover": 0.78,
+		"storm_darkness": 0.22,
+		"fog_band_strength": 0.70,
+		"fog_start": 105.0,
+		"fog_end": 1100.0,
+		"fog_max": 0.86,
+		"wet_sheen": 0.48,
+		"road_tint": Color(0.76, 0.84, 1.0),
+		"window_emit_boost": 2.15,
+		"window_tint": Color(1.14, 0.92, 1.30),
+		"water_reflect": Color(0.44, 0.36, 0.74),
 		"albedo_tex": "res://assets/textures/tokyo_tower_albedo.png",
 		"emit_tex": "res://assets/textures/tokyo_tower_emit.png",
 		"tex_scale": 0.028,
@@ -37,7 +47,8 @@ static func build() -> Dictionary:
 	root.add_child(sky_node)
 	var water_node := WorldBuilder.make_water_plane(Vector2(7600.0, 7600.0), 0.0, theme)
 	root.add_child(water_node)
-	root.add_child(WorldBuilder.make_clouds_multimesh(303, 34, 155.0, 360.0, 1600.0, theme))
+	var clouds_node := WorldBuilder.make_clouds_multimesh(303, 36, 150.0, 340.0, 1600.0, theme)
+	root.add_child(clouds_node)
 
 	var world_mat := WorldBuilder.make_world_material(theme)
 
@@ -242,12 +253,12 @@ static func build() -> Dictionary:
 			"pos": Vector3(bx, 1.5, bz), "size": Vector3(w, h, d),
 			"rot_y": 0.0, "color": palettes[rng.randi() % palettes.size()]
 		})
-		if rng.randf() < 0.36 and h > 44.0:
+		if rng.randf() < 0.58 and h > 36.0:
 			var nc: Color = neon_cols[rng.randi() % neon_cols.size()]
 			if rng.randf() < 0.55:
-				nmb.add_box(Vector3(bx + w * 0.34, h * 0.65, bz + d * 0.52), Vector3(2.8, h * 0.32, 0.8), nc)
+				nmb.add_box(Vector3(bx + w * 0.34, h * 0.65, bz + d * 0.52), Vector3(3.2, h * 0.36, 0.9), nc)
 			else:
-				nmb.add_box(Vector3(bx, h * 0.86, bz + d * 0.52), Vector3(w * 0.78, 3.2, 0.8), nc)
+				nmb.add_box(Vector3(bx, h * 0.88, bz + d * 0.52), Vector3(w * 0.84, 3.6, 0.9), nc)
 
 	var city_mmi := WorldBuilder.make_city_multimesh(blocks, theme)
 	root.add_child(city_mmi)
@@ -255,6 +266,7 @@ static func build() -> Dictionary:
 	var neon_mat := ShaderMaterial.new()
 	neon_mat.shader = load("res://assets/shaders/neon_sign.gdshader")
 	neon_mat.set_shader_parameter("fog_color", theme["fog_color"])
+	neon_mat.set_shader_parameter("glow_boost", 2.05)
 	var neon_mi := MeshInstance3D.new()
 	neon_mi.name = "TokyoNeonSigns"
 	neon_mi.mesh = nmb.commit()
@@ -290,11 +302,15 @@ static func build() -> Dictionary:
 	return {
 		"id": "tokyo",
 		"name": "Japan — Tokyo",
-		"subtitle": "Neon Dusk beneath Mount Fuji",
+		"subtitle": "Swirling Snowstorm over Neon Tokyo",
+		"weather": "snowstorm",
 		"root": root,
 		"burner": burner,
 		"sky_mat": sky_node.material_override,
 		"water_mat": water_node.material_override,
+		"world_mat": world_mat,
+		"city_mat": city_mmi.material_override,
+		"clouds_mat": clouds_node.material_override,
 		"ground_mats": ground_mats,
 		"spawn_pos": Vector3(12.0, 96.0, 255.0),
 		"spawn_yaw": 0.24,

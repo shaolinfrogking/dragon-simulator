@@ -5,6 +5,7 @@ uniform vec3 top_color : source_color = vec3(1.0, 0.91, 0.82);
 uniform vec3 bottom_color : source_color = vec3(0.32, 0.30, 0.42);
 uniform vec3 fog_color : source_color = vec3(0.76, 0.56, 0.44);
 uniform float opacity = 0.62;
+uniform float lightning_flash = 0.0;
 
 varying vec3 v_world_pos;
 varying vec3 v_normal;
@@ -19,10 +20,10 @@ void fragment() {
 	vec3 view_dir = normalize(CAMERA_POSITION_WORLD - v_world_pos);
 	float up = clamp(n.y * 0.5 + 0.5, 0.0, 1.0);
 	float ndv = max(dot(n, view_dir), 0.0);
-	// Soft volumetric edge falloff + warm silver-lining sunset rim
 	float soft_edge = smoothstep(0.08, 0.65, ndv);
 	float silver = pow(1.0 - ndv, 2.2) * 0.34;
 	vec3 col = mix(bottom_color, top_color, smoothstep(0.15, 0.85, up)) + top_color * silver;
+	col += vec3(0.62, 0.82, 1.0) * lightning_flash * (0.45 + 0.55 * (1.0 - up));
 	float dist = length(CAMERA_POSITION_WORLD - v_world_pos);
 	float near_fade = smoothstep(14.0, 52.0, dist);
 	float far_fade = 1.0 - smoothstep(1900.0, 3100.0, dist);

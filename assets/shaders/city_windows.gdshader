@@ -11,6 +11,10 @@ uniform vec3 street_uplight = vec3(1.0, 0.62, 0.26);
 uniform float tex_scale = 0.032;
 uniform float fog_start = 260.0;
 uniform float fog_end = 1950.0;
+uniform float fog_max = 0.90;
+uniform float window_emit_boost = 0.95;
+uniform vec3 window_tint = vec3(1.0, 1.0, 1.0);
+uniform float lightning_flash = 0.0;
 
 varying vec3 v_world_pos;
 varying vec3 v_world_normal;
@@ -66,14 +70,18 @@ void fragment() {
 	vec3 refl_col = mix(fog_color * 0.85, sun_color * 0.92, pow(max(dot(reflect(-view_dir, n), l), 0.0), 4.0));
 	lit = mix(lit, refl_col, fres * (1.0 - is_roof) * 0.32);
 
+	if (lightning_flash > 0.005) {
+		lit += base * vec3(0.56, 0.78, 1.0) * lightning_flash * (0.35 + 0.65 * sky_hemi);
+		lit += vec3(0.68, 0.86, 1.0) * fres * (1.0 - is_roof) * lightning_flash * 0.65;
+	}
+
 	float uplight = exp(-max(v_world_pos.y, 0.0) * 0.036) * (1.0 - is_roof);
-	lit += street_uplight * uplight * 0.14;
+	lit += street_uplight * uplight * 0.18;
 
 	float burn = clamp(v_burn.r, 0.0, 1.0);
 	float alive_win = (1.0 - burn * 0.90) * (1.0 - is_roof);
-	lit += tex_em * alive_win * 0.95;
+	lit += tex_em * window_tint * alive_win * window_emit_boost;
 
-	// Organic realistic Skyrim charring & glowing shattered-window infernos (NO checkerboard!)
 	if (burn > 0.01) {
 		float fbm = vnoise(f_uv * 2.8) * 0.65 + vnoise(f_uv * 7.5 + vec2(0.0, TIME * 0.35)) * 0.35;
 		float flick = 0.82 + 0.18 * sin(TIME * 9.5 + fbm * 12.0 + v_burn.g * 23.0);
@@ -89,5 +97,6 @@ void fragment() {
 
 	float dist = length(CAMERA_POSITION_WORLD - v_world_pos);
 	float fog_f = 1.0 - exp(-max(dist - fog_start, 0.0) / max(fog_end - fog_start, 1.0));
-	ALBEDO = mix(lit, fog_color, clamp(fog_f * 0.90, 0.0, 0.90));
+	vec3 active_fog = fog_color + vec3(0.32, 0.44, 0.64) * lightning_flash * 0.55;
+	ALBEDO = mix(lit, active_fog, clamp(fog_f * fog_max, 0.0, fog_max));
 }

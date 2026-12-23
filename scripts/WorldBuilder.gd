@@ -156,6 +156,7 @@ static func make_world_material(theme: Dictionary) -> ShaderMaterial:
 	mat.set_shader_parameter("fog_color", theme.get("fog_color", Color(0.42, 0.40, 0.48)))
 	mat.set_shader_parameter("fog_start", theme.get("fog_start", 260.0))
 	mat.set_shader_parameter("fog_end", theme.get("fog_end", 1950.0))
+	mat.set_shader_parameter("fog_max", theme.get("fog_max", 0.90))
 	return mat
 
 static func make_urban_ground_slab(center: Vector3, size: Vector2, theme: Dictionary, block_size: float = 76.0, _road_w: float = 14.0) -> MeshInstance3D:
@@ -166,9 +167,12 @@ static func make_urban_ground_slab(center: Vector3, size: Vector2, theme: Dictio
 	mat.set_shader_parameter("road_tex", load("res://assets/textures/asphalt_road.png"))
 	mat.set_shader_parameter("fog_color", theme.get("fog_color", Color(0.42, 0.40, 0.48)))
 	mat.set_shader_parameter("street_glow_color", theme.get("street_glow", Color(1.0, 0.66, 0.28)))
+	mat.set_shader_parameter("road_tint", theme.get("road_tint", Color(0.82, 0.84, 0.90)))
 	mat.set_shader_parameter("block_size", block_size)
 	mat.set_shader_parameter("fog_start", theme.get("fog_start", 240.0))
 	mat.set_shader_parameter("fog_end", theme.get("fog_end", 1850.0))
+	mat.set_shader_parameter("fog_max", theme.get("fog_max", 0.92))
+	mat.set_shader_parameter("wet_sheen", theme.get("wet_sheen", 0.36))
 	var mi := MeshInstance3D.new()
 	mi.mesh = plane
 	mi.position = center
@@ -323,6 +327,10 @@ static func make_sky_dome(theme: Dictionary) -> MeshInstance3D:
 	mat.set_shader_parameter("sun_color", theme.get("sun_color", Color(1.0, 0.82, 0.52)))
 	mat.set_shader_parameter("star_strength", theme.get("star_intensity", 0.28))
 	mat.set_shader_parameter("aurora_strength", theme.get("aurora_strength", 0.0))
+	mat.set_shader_parameter("sun_strength", theme.get("sun_strength", 1.0))
+	mat.set_shader_parameter("cloud_cover", theme.get("cloud_cover", 0.55))
+	mat.set_shader_parameter("storm_darkness", theme.get("storm_darkness", 0.0))
+	mat.set_shader_parameter("fog_band_strength", theme.get("fog_band_strength", 0.38))
 	var mi := MeshInstance3D.new()
 	mi.name = "SkyDome"
 	mi.mesh = sphere
@@ -343,6 +351,7 @@ static func make_water_plane(size: Vector2, y: float, theme: Dictionary) -> Mesh
 	mat.set_shader_parameter("fog_color", theme.get("fog_color", Color(0.42, 0.40, 0.48)))
 	mat.set_shader_parameter("fog_start", theme.get("fog_start", 260.0))
 	mat.set_shader_parameter("fog_end", theme.get("fog_end", 1950.0))
+	mat.set_shader_parameter("fog_max", theme.get("fog_max", 0.90))
 	var mi := MeshInstance3D.new()
 	mi.name = "Water"
 	mi.mesh = plane
@@ -382,6 +391,9 @@ static func make_city_multimesh(blocks: Array, theme: Dictionary) -> MultiMeshIn
 	mat.set_shader_parameter("tex_scale", theme.get("tex_scale", 0.028))
 	mat.set_shader_parameter("fog_start", theme.get("fog_start", 260.0))
 	mat.set_shader_parameter("fog_end", theme.get("fog_end", 1950.0))
+	mat.set_shader_parameter("fog_max", theme.get("fog_max", 0.90))
+	mat.set_shader_parameter("window_emit_boost", theme.get("window_emit_boost", 0.95))
+	mat.set_shader_parameter("window_tint", theme.get("window_tint", Color(1.0, 1.0, 1.0)))
 
 	var mmi := MultiMeshInstance3D.new()
 	mmi.name = "CitySkylineMultiMesh"
@@ -426,11 +438,10 @@ static func make_clouds_multimesh(seed_val: int, count: int, min_y: float, max_y
 
 	var mat := ShaderMaterial.new()
 	mat.shader = load("res://assets/shaders/cloud_puff.gdshader")
-	mat.set_shader_parameter("cloud_top", theme.get("cloud_top", Color(0.86, 0.78, 0.74)))
-	mat.set_shader_parameter("cloud_bottom", theme.get("cloud_bottom", Color(0.28, 0.28, 0.38)))
-	mat.set_shader_parameter("sun_dir", theme.get("sun_dir", Vector3(-0.6, 0.25, -0.7)))
-	mat.set_shader_parameter("sun_rim", theme.get("sun_color", Color(1.0, 0.74, 0.44)))
-	mat.set_shader_parameter("alpha_base", theme.get("cloud_alpha", 0.52))
+	mat.set_shader_parameter("top_color", theme.get("cloud_top", Color(0.86, 0.78, 0.74)))
+	mat.set_shader_parameter("bottom_color", theme.get("cloud_bottom", Color(0.28, 0.28, 0.38)))
+	mat.set_shader_parameter("fog_color", theme.get("fog_color", Color(0.42, 0.40, 0.48)))
+	mat.set_shader_parameter("opacity", theme.get("cloud_alpha", 0.52))
 
 	var mmi := MultiMeshInstance3D.new()
 	mmi.name = "CloudsMultiMesh"

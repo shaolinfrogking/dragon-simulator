@@ -7,7 +7,9 @@ uniform vec3 ambient_color = vec3(0.24, 0.28, 0.38);
 uniform vec3 fog_color = vec3(0.42, 0.40, 0.48);
 uniform float fog_start = 260.0;
 uniform float fog_end = 1950.0;
+uniform float fog_max = 0.90;
 uniform float burn_amount = 0.0;
+uniform float lightning_flash = 0.0;
 
 varying vec3 v_world_pos;
 varying vec3 v_world_normal;
@@ -48,6 +50,11 @@ void fragment() {
 	vec3 shaded = v_color.rgb * grit * (ambient_color * (0.76 + 0.42 * hemi) + sun_color * ndl * 0.95) * ao;
 	shaded += sun_color * rim * 0.16;
 
+	if (lightning_flash > 0.005) {
+		shaded += v_color.rgb * vec3(0.58, 0.78, 1.0) * lightning_flash * (0.42 + 0.58 * hemi);
+		shaded += vec3(0.62, 0.82, 1.0) * rim * lightning_flash * 0.55;
+	}
+
 	float emissive = 1.0 - smoothstep(0.1, 0.6, v_color.a);
 	vec3 col = mix(shaded, v_color.rgb * 1.25, emissive);
 
@@ -62,5 +69,6 @@ void fragment() {
 
 	float dist = length(CAMERA_POSITION_WORLD - v_world_pos);
 	float fog_f = 1.0 - exp(-max(dist - fog_start, 0.0) / max(fog_end - fog_start, 1.0));
-	ALBEDO = mix(col, fog_color, clamp(fog_f * 0.90, 0.0, 0.90));
+	vec3 active_fog = fog_color + vec3(0.32, 0.44, 0.64) * lightning_flash * 0.55;
+	ALBEDO = mix(col, active_fog, clamp(fog_f * fog_max, 0.0, fog_max));
 }

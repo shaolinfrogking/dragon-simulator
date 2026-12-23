@@ -6,28 +6,38 @@ static func build() -> Dictionary:
 	root.name = "Zone_NewYork"
 
 	var theme := {
-		"sun_dir": Vector3(-0.78, 0.20, -0.59).normalized(),
-		"sun_color": Color(1.0, 0.78, 0.55),
-		"ambient_color": Color(0.24, 0.30, 0.44),
-		"fog_color": Color(0.38, 0.37, 0.48),
-		"zenith_color": Color(0.04, 0.07, 0.16),
-		"mid_color": Color(0.20, 0.23, 0.37),
-		"horizon_color": Color(0.72, 0.44, 0.34),
-		"nadir_color": Color(0.05, 0.07, 0.12),
-		"water_deep": Color(0.025, 0.06, 0.11),
-		"water_shallow": Color(0.07, 0.13, 0.20),
-		"city_refl": Color(1.0, 0.80, 0.48),
-		"street_glow": Color(1.0, 0.74, 0.38),
-		"lamp_color": Color(1.0, 0.86, 0.52, 0.0),
-		"window_a": Color(1.0, 0.84, 0.56),
-		"window_b": Color(0.72, 0.86, 1.0),
-		"window_density": 0.56,
-		"cloud_top": Color(0.95, 0.86, 0.80),
-		"cloud_bottom": Color(0.32, 0.34, 0.44),
-		"star_intensity": 0.28,
-		"fog_start": 240.0,
-		"fog_end": 1950.0,
-		"water_reflect": Color(0.44, 0.40, 0.50),
+		"sun_dir": Vector3(-0.55, 0.38, -0.74).normalized(),
+		"sun_color": Color(0.46, 0.66, 1.0),
+		"ambient_color": Color(0.22, 0.29, 0.48),
+		"fog_color": Color(0.09, 0.12, 0.24),
+		"zenith_color": Color(0.015, 0.025, 0.08),
+		"mid_color": Color(0.05, 0.08, 0.21),
+		"horizon_color": Color(0.12, 0.19, 0.42),
+		"nadir_color": Color(0.02, 0.03, 0.08),
+		"water_deep": Color(0.015, 0.035, 0.085),
+		"water_shallow": Color(0.05, 0.10, 0.22),
+		"city_refl": Color(0.24, 0.84, 1.0),
+		"street_glow": Color(0.28, 0.82, 1.0),
+		"lamp_color": Color(0.96, 0.84, 0.46, 0.0),
+		"window_a": Color(0.32, 0.90, 1.0),
+		"window_b": Color(1.0, 0.38, 0.82),
+		"window_density": 0.68,
+		"cloud_top": Color(0.16, 0.22, 0.40),
+		"cloud_bottom": Color(0.05, 0.07, 0.15),
+		"cloud_alpha": 0.78,
+		"star_intensity": 0.0,
+		"sun_strength": 0.04,
+		"cloud_cover": 0.88,
+		"storm_darkness": 0.72,
+		"fog_band_strength": 0.56,
+		"fog_start": 140.0,
+		"fog_end": 1350.0,
+		"fog_max": 0.88,
+		"wet_sheen": 0.64,
+		"road_tint": Color(0.58, 0.64, 0.82),
+		"window_emit_boost": 1.88,
+		"window_tint": Color(0.92, 1.02, 1.20),
+		"water_reflect": Color(0.22, 0.36, 0.66),
 		"albedo_tex": "res://assets/textures/glass_tower_albedo.png",
 		"emit_tex": "res://assets/textures/glass_tower_emit.png",
 		"tex_scale": 0.025,
@@ -37,7 +47,8 @@ static func build() -> Dictionary:
 	root.add_child(sky_node)
 	var water_node := WorldBuilder.make_water_plane(Vector2(7200.0, 7200.0), 0.0, theme)
 	root.add_child(water_node)
-	root.add_child(WorldBuilder.make_clouds_multimesh(202, 34, 155.0, 360.0, 1550.0, theme))
+	var clouds_node := WorldBuilder.make_clouds_multimesh(202, 38, 145.0, 340.0, 1550.0, theme)
+	root.add_child(clouds_node)
 
 	var world_mat := WorldBuilder.make_world_material(theme)
 
@@ -224,6 +235,11 @@ static func build() -> Dictionary:
 	# --- Dense Open-World Manhattan, Brooklyn & Jersey Skyline + Rooftop Props ---
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 202602
+	var nmb := WorldBuilder.MeshBuilder.new()
+	var ny_neon_cols := [
+		Color(0.16, 0.90, 1.0, 1.0), Color(1.0, 0.24, 0.72, 1.0),
+		Color(1.0, 0.74, 0.18, 1.0), Color(0.46, 0.64, 1.0, 1.0), Color(0.18, 1.0, 0.76, 1.0),
+	]
 	var blocks: Array = []
 	var palettes := [
 		Color(0.28, 0.32, 0.38), Color(0.38, 0.38, 0.40),
@@ -260,8 +276,26 @@ static func build() -> Dictionary:
 			"pos": Vector3(bx, 1.5, bz), "size": Vector3(w, h, d),
 			"rot_y": 0.0, "color": palettes[rng.randi() % palettes.size()]
 		})
+		if region < 7 and h > 42.0 and rng.randf() < 0.48:
+			var nc: Color = ny_neon_cols[rng.randi() % ny_neon_cols.size()]
+			var sign_y := rng.randf_range(14.0, minf(34.0, h * 0.45))
+			if rng.randf() < 0.55:
+				nmb.add_box(Vector3(bx, sign_y, bz + d * 0.53), Vector3(w * 0.84, 3.8, 0.9), nc)
+				nmb.add_box(Vector3(bx, sign_y, bz - d * 0.53), Vector3(w * 0.84, 3.8, 0.9), nc)
+			else:
+				nmb.add_box(Vector3(bx + w * 0.53, sign_y, bz), Vector3(0.9, 14.0, d * 0.32), nc)
 	var city_mmi := WorldBuilder.make_city_multimesh(blocks, theme)
 	root.add_child(city_mmi)
+
+	var ny_neon_mat := ShaderMaterial.new()
+	ny_neon_mat.shader = load("res://assets/shaders/neon_sign.gdshader")
+	ny_neon_mat.set_shader_parameter("fog_color", theme["fog_color"])
+	ny_neon_mat.set_shader_parameter("glow_boost", 1.90)
+	var ny_neon_mi := MeshInstance3D.new()
+	ny_neon_mi.name = "ManhattanNeonSigns"
+	ny_neon_mi.mesh = nmb.commit()
+	ny_neon_mi.material_override = ny_neon_mat
+	root.add_child(ny_neon_mi)
 
 	# --- Gameplay + 24 Optional Dragon Orbs ---
 	var landmarks := [
@@ -292,11 +326,15 @@ static func build() -> Dictionary:
 	return {
 		"id": "newyork",
 		"name": "America — New York",
-		"subtitle": "Moody Twilight over Manhattan",
+		"subtitle": "Electric Midnight Thunderstorm over Manhattan",
+		"weather": "thunderstorm",
 		"root": root,
 		"burner": burner,
 		"sky_mat": sky_node.material_override,
 		"water_mat": water_node.material_override,
+		"world_mat": world_mat,
+		"city_mat": city_mmi.material_override,
+		"clouds_mat": clouds_node.material_override,
 		"ground_mats": ground_mats,
 		"spawn_pos": Vector3(-18.0, 96.0, 420.0),
 		"spawn_yaw": 0.04,
