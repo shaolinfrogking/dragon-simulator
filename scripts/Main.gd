@@ -13,6 +13,12 @@ var _flashes: Array = []
 var _milestone_mask := 0
 var _zone_elapsed := 0.0
 var _victory_shown := false
+var _victory_delay := 0.0
+var _victory_pending_st: Dictionary = {}
+var _score := 0
+var _combo := 0
+var _max_combo := 0
+var _combo_timer := 0.0
 var _scoreboard: ScoreboardManager
 var _shot_mode := ""
 var _shot_frames := 0
@@ -58,8 +64,10 @@ func _ready() -> void:
 	_menu.zone_selected.connect(_on_zone_selected)
 	_menu.scoreboard_requested.connect(_on_scoreboard_requested)
 	_menu.landscape_requested.connect(_on_landscape_requested)
+	_menu.flame_cycled.connect(_on_flame_cycled)
 	add_child(_menu)
 	_menu.refresh_pbs(_scoreboard)
+	_apply_flame_skin()
 
 	for a in OS.get_cmdline_user_args():
 		var s := String(a)
@@ -80,6 +88,44 @@ func _setup_screenshot_mode(mode: String) -> void:
 		"london_v6", "london_v5":
 			_load_zone("london", true)
 			_zone_elapsed = 42.7
+		"london_fire_v7":
+			_load_zone("london", true)
+			_zone_elapsed = 48.2
+			_score = 14850
+			_combo = 6
+			_max_combo = 6
+			_combo_timer = 4.0
+			_dragon.set_demo_fire(true)
+			var _bf7: CityBurner = _current_zone.get("burner")
+			if _bf7:
+				_bf7.ignite_demo_inferno(_dragon.position + _dragon.get_forward() * 145.0, 220.0)
+			_shot_frames = 22
+		"victory_london_v7":
+			_load_zone("london", true)
+			_zone_elapsed = 88.4
+			_score = 34200
+			_max_combo = 9
+			var _bvl: CityBurner = _current_zone.get("burner")
+			if _bvl:
+				_bvl.ignite_demo_inferno(_dragon.position + _dragon.get_forward() * 120.0, 260.0)
+			_show_victory_now({ "total": 355, "landmarks_destroyed": 5, "landmarks_total": 5 }, true)
+			_shot_frames = 14
+		"victory_tokyo_v7":
+			_load_zone("tokyo", true)
+			_zone_elapsed = 102.7
+			_score = 39800
+			_max_combo = 11
+			var _bvt: CityBurner = _current_zone.get("burner")
+			if _bvt:
+				_bvt.ignite_demo_inferno(_dragon.position + _dragon.get_forward() * 120.0, 260.0)
+			_show_victory_now({ "total": 345, "landmarks_destroyed": 5, "landmarks_total": 5 }, true)
+			_shot_frames = 14
+		"menu_v7":
+			_load_zone("london", false)
+			_hud.visible = false
+			_menu.refresh_pbs(_scoreboard)
+			_menu.visible = true
+			_shot_frames = 14
 		"london_burning_v6", "london_burning_v5":
 			_load_zone("london", true)
 			_zone_elapsed = 58.3
@@ -164,7 +210,18 @@ func _load_zone(zone_id: String, start_flying: bool) -> void:
 	_milestone_mask = 0
 	_zone_elapsed = 0.0
 	_victory_shown = false
-	if _hud: _hud.hide_victory()
+	_victory_delay = 0.0
+	_victory_pending_st = {}
+	_score = 0
+	_combo = 0
+	_max_combo = 0
+	_combo_timer = 0.0
+	_audio.stop_victory_fanfare()
+	_apply_flame_skin()
+	if _hud:
+		_hud.hide_victory()
+		_hud.set_combo_stats(0, 0)
+		_hud.set_target_compass(false, "")
 
 	match zone_id:
 		"newyork":
@@ -280,26 +337,65 @@ func _process(delta: float) -> void:
 			if gm is ShaderMaterial:
 				(gm as ShaderMaterial).set_shader_parameter("city_fire_glow", inf)
 
+		if _combo_timer > 0.0:
+			_combo_timer -= delta
+			if _combo_timer <= 0.0:
+				_combo = 0
+
 		if st["newly_destroyed"] > 0:
+			_combo = mini(12, _combo + int(st["newly_destroyed"]))
+			_max_combo = maxi(_max_combo, _combo)
+			_combo_timer = 4.5
+			_score += int(st["newly_destroyed"]) * 200 * maxi(1, _combo)
 			_audio.play_explosion()
 			_dragon.add_rumble(0.45)
 			for cpos in st["collapse_positions"]:
 				_spawn_explosion(cpos)
 
+		if not st["landmark_callouts"].is_empty():
+			_combo = mini(12, _combo + 2)
+			_max_combo = maxi(_max_combo, _combo)
+			_combo_timer = 5.0
+			_score += 1000 * st["landmark_callouts"].size() * maxi(1, _combo)
+
+		_hud.set_combo_stats(_combo, _score)
+
+		# Remaining Targets Compass once 75%+ destroyed or <= 12 structures left
+		var rem: int = st.get("remaining", 0)
+		if not _victory_shown and _dragon.active and rem > 0 and (pct >= 75 or rem <= 12):
+			var near := burner.get_nearest_intact_info(_dragon.global_position)
+			var to_t: Vector3 = near["pos"] - _dragon.global_position
+			to_t.y = 0.0
+			var fwd := _dragon.get_forward()
+			fwd.y = 0.0
+			var arrow := "▲"
+			if to_t.length_squared() > 1.0 and fwd.length_squared() > 0.01:
+				var ang := fwd.normalized().signed_angle_to(to_t.normalized(), Vector3.UP)
+				if ang > 0.35:
+					arrow = "◀"
+				elif ang < -0.35:
+					arrow = "▶"
+			_hud.set_target_compass(true, "%s %d LEFT  •  %d m" % [arrow, rem, int(round(near["dist"]))])
+		else:
+			_hud.set_target_compass(false, "")
+
 		for callout in st["landmark_callouts"]:
 			_hud.show_banner(callout, 3.0)
 
 		# Destruction milestone toasts
-		if pct >= 100 and not _victory_shown:
-			_victory_shown = true
+		if pct >= 100 and not _victory_shown and _victory_delay <= 0.0:
 			_milestone_mask |= 8
+			_victory_delay = 1.15
+			_victory_pending_st = st
 			_audio.play_victory_fanfare()
 			_audio.play_roar()
-			var rec := _scoreboard.record_time(_current_zone_id, _zone_elapsed)
-			var time_str := ScoreboardManager.format_time(_zone_elapsed)
-			var pb_str := ScoreboardManager.format_time(rec["pb"])
-			var vtitle := "LONDON WIPED OUT" if _current_zone_id == "london" else ("NEW YORK IN ASHES" if _current_zone_id == "newyork" else "TOKYO DESTROYED")
-			_hud.show_victory(vtitle, time_str, "%s  •  PB %s  •  %d Structures Destroyed" % [rec["medal"], pb_str, st["total"]], rec["is_new_pb"])
+			_dragon.add_rumble(0.65)
+			_hud.show_banner("CITY CONQUERED — 100% DESTROYED!", 2.2)
+
+		if _victory_delay > 0.0 and not _victory_shown:
+			_victory_delay -= delta
+			if _victory_delay <= 0.0:
+				_show_victory_now(_victory_pending_st)
 		elif pct >= 75 and (_milestone_mask & 4) == 0:
 			_milestone_mask |= 4
 			_hud.show_banner("75% RUINS — THE CITY FALLS!", 3.5)
@@ -325,6 +421,7 @@ func _save_screenshot(mode: String) -> void:
 	get_tree().quit()
 
 func _open_menu() -> void:
+	_audio.stop_victory_fanfare()
 	_dragon.active = false
 	_hud.visible = false
 	_hud.hide_victory()
@@ -359,3 +456,47 @@ func _on_landscape_requested() -> void:
 			_hud.show_banner("Landscape / Fullscreen toggled", 1.8)
 	else:
 		_hud.show_banner("Landscape / Fullscreen toggled", 1.8)
+
+func _show_victory_now(st: Dictionary, is_demo: bool = false) -> void:
+	_victory_shown = true
+	_dragon.active = false
+	_hud.set_target_compass(false, "")
+	var speed_bonus := int(maxf(0.0, 240.0 - _zone_elapsed) * 65.0)
+	var final_score := _score + speed_bonus
+	var rec: Dictionary
+	if is_demo:
+		rec = {
+			"is_new_pb": true,
+			"pb": _zone_elapsed,
+			"stars": _scoreboard.get_stars_for_time(_current_zone_id, _zone_elapsed),
+			"medal": _scoreboard.get_medal(_current_zone_id, _zone_elapsed),
+			"all_conquered": _current_zone_id == "tokyo",
+			"unlocked_flame": "BLUE HELLFIRE" if _current_zone_id == "london" else "SOLAR GOLD",
+		}
+	else:
+		rec = _scoreboard.record_run(_current_zone_id, _zone_elapsed, final_score, _max_combo)
+	var time_str := ScoreboardManager.format_time(_zone_elapsed)
+	var pb_str := ScoreboardManager.format_time(rec["pb"])
+	var vtitle := "LONDON WIPED OUT" if _current_zone_id == "london" else ("NEW YORK IN ASHES" if _current_zone_id == "newyork" else "TOKYO DESTROYED")
+	var banner := "★ GRAND CONQUEROR — ALL 3 CITIES BURNED ★" if rec["all_conquered"] else ("★ NEW PERSONAL BEST ★" if rec["is_new_pb"] else "")
+	var unlock_txt := ("UNLOCKED FLAME  " + String(rec["unlocked_flame"]) + "!") if String(rec["unlocked_flame"]) != "" else ""
+	var lm_d := int(st.get("landmarks_destroyed", 5))
+	var lm_t := int(st.get("landmarks_total", 5))
+	var stats_txt := "%s
+Score %d  •  Max Combo x%d
+%d Structures  •  %d/%d Landmarks  •  PB %s" % [
+		rec["medal"], final_score, maxi(1, _max_combo), int(st.get("total", 350)), lm_d, lm_t, pb_str
+	]
+	_hud.show_victory(_current_zone_id, vtitle, time_str, stats_txt, int(rec["stars"]), banner, unlock_txt)
+
+func _on_flame_cycled() -> void:
+	var skin := _scoreboard.cycle_flame_skin()
+	_apply_flame_skin()
+	_menu.refresh_pbs(_scoreboard)
+	_hud.show_banner("FLAME  " + String(skin["name"]), 1.8)
+
+func _apply_flame_skin() -> void:
+	if not _scoreboard or not _dragon:
+		return
+	var skin := _scoreboard.get_flame_skin_info()
+	_dragon.set_flame_skin(skin["core"], skin["mid"], skin["tip"])

@@ -4,6 +4,7 @@ extends CanvasLayer
 signal zone_selected(zone_id: String)
 signal scoreboard_requested()
 signal landscape_requested()
+signal flame_cycled()
 
 var _root_ctrl: Control
 var _scroll: ScrollContainer
@@ -13,6 +14,9 @@ var _subtitle: Label
 var _cards_container: BoxContainer
 var _cards: Array = []
 var _pb_labels: Dictionary = {}
+var _star_labels: Dictionary = {}
+var _flame_btn: Button
+var _conqueror_lbl: Label
 var _footer_row: HBoxContainer
 var _hint_lbl: Label
 var _is_portrait: bool = false
@@ -98,6 +102,14 @@ func _build_ui() -> void:
 
 	_subtitle = Label.new()
 	_subtitle.text = "CITY BURNER  •  FASTEST WIPEOUT CHALLENGE"
+
+	_conqueror_lbl = Label.new()
+	_conqueror_lbl.text = "★ GRAND CONQUEROR — ALL 3 CITIES BURNED ★"
+	_conqueror_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_conqueror_lbl.add_theme_font_size_override("font_size", 16)
+	_conqueror_lbl.add_theme_color_override("font_color", Color(1.0, 0.86, 0.30))
+	_conqueror_lbl.visible = false
+	_vbox.add_child(_conqueror_lbl)
 	_subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_subtitle.add_theme_font_size_override("font_size", 17)
 	_subtitle.add_theme_color_override("font_color", Color(0.96, 0.78, 0.50))
@@ -127,6 +139,16 @@ func _build_ui() -> void:
 	best_btn.add_theme_stylebox_override("hover", _make_panel_style(Color(0.22, 0.17, 0.08, 0.95), Color(1.0, 0.84, 0.40), 10, 14, 8))
 	best_btn.pressed.connect(func(): scoreboard_requested.emit())
 	_footer_row.add_child(best_btn)
+
+	_flame_btn = Button.new()
+	_flame_btn.text = "FLAME: DRAGON FIRE"
+	_flame_btn.custom_minimum_size = Vector2(200, 44)
+	_flame_btn.add_theme_font_size_override("font_size", 14)
+	_flame_btn.add_theme_color_override("font_color", Color(1.0, 0.88, 0.72))
+	_flame_btn.add_theme_stylebox_override("normal", _make_panel_style(Color(0.20, 0.08, 0.04, 0.92), Color(1.0, 0.50, 0.16), 10, 14, 8))
+	_flame_btn.add_theme_stylebox_override("hover", _make_panel_style(Color(0.32, 0.13, 0.06, 0.96), Color(1.0, 0.74, 0.36), 10, 14, 8))
+	_flame_btn.pressed.connect(func(): flame_cycled.emit())
+	_footer_row.add_child(_flame_btn)
 
 	var land_btn := Button.new()
 	land_btn.text = "FULLSCREEN / LANDSCAPE"
@@ -172,6 +194,13 @@ func _build_city_card(z: Dictionary) -> PanelContainer:
 	top_row.add_child(pb_lbl)
 	_pb_labels[z["id"]] = pb_lbl
 
+	var star_lbl := Label.new()
+	star_lbl.text = "☆☆☆"
+	star_lbl.add_theme_font_size_override("font_size", 16)
+	star_lbl.add_theme_color_override("font_color", Color(1.0, 0.84, 0.28))
+	cv.add_child(star_lbl)
+	_star_labels[z["id"]] = star_lbl
+
 	var city_lbl := Label.new()
 	city_lbl.text = z["city"]
 	city_lbl.add_theme_font_size_override("font_size", 30)
@@ -201,8 +230,26 @@ func _build_city_card(z: Dictionary) -> PanelContainer:
 func refresh_pbs(sb: ScoreboardManager) -> void:
 	for zid in _pb_labels.keys():
 		var best := sb.get_best_time(zid)
+		var bscore := sb.get_best_score(zid)
+		var stars := sb.get_best_stars(zid)
 		var lbl: Label = _pb_labels[zid]
-		lbl.text = ("PB " + ScoreboardManager.format_time(best)) if best > 0.0 else "NO PB YET"
+		if best > 0.0:
+			lbl.text = "PB %s  •  %d PTS" % [ScoreboardManager.format_time(best), bscore]
+		else:
+			lbl.text = "NO PB YET"
+		if _star_labels.has(zid):
+			var sl: Label = _star_labels[zid]
+			var s_str := ""
+			for i in 3:
+				s_str += "★" if i < stars else "☆"
+			sl.text = s_str
+			sl.add_theme_color_override("font_color", Color(1.0, 0.86, 0.28) if stars > 0 else Color(0.45, 0.48, 0.56))
+	if _conqueror_lbl:
+		_conqueror_lbl.visible = sb.get_conquered_count() >= 3
+	if _flame_btn:
+		var skin := sb.get_flame_skin_info()
+		var conq := sb.get_conquered_count()
+		_flame_btn.text = "FLAME  %s (%d/3)" % [skin["name"], mini(conq, 3)]
 
 func _apply_responsive_layout() -> void:
 	if not _root_ctrl:

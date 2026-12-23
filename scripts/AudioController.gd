@@ -72,8 +72,12 @@ func _ready() -> void:
 	add_child(_panic_player)
 
 	_victory_player = AudioStreamPlayer.new()
-	_victory_player.stream = _make_victory_fanfare_wav()
-	_victory_player.volume_db = -5.0
+	var vstream := load("res://assets/audio/victory_fanfare.ogg")
+	if vstream:
+		_victory_player.stream = vstream
+	else:
+		_victory_player.stream = _make_victory_fanfare_wav()
+	_victory_player.volume_db = -4.0
 	add_child(_victory_player)
 
 func _make_collapse_boom_wav() -> AudioStreamWAV:
@@ -253,5 +257,15 @@ func update_crowd_panic(level: float, dt: float) -> void:
 	_panic_player.volume_db = lerpf(_panic_player.volume_db, target, clampf(dt * 3.0, 0.0, 1.0))
 
 func play_victory_fanfare() -> void:
-	ensure_audio_started()
-	_victory_player.play()
+	if _music_player and _music_player.playing:
+		_music_player.stream_paused = true
+	if _victory_player and music_enabled:
+		_victory_player.play()
+
+func stop_victory_fanfare() -> void:
+	if _victory_player and _victory_player.playing:
+		_victory_player.stop()
+	if _music_player and music_enabled:
+		_music_player.stream_paused = false
+		if not _music_player.playing and _started:
+			_music_player.play()

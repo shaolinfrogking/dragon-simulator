@@ -623,10 +623,17 @@ func step(dt: float, dragon_pos: Vector3, dragon_alt: float, _is_firing: bool, _
 			_people_walk_mm.set_instance_transform(i, xf)
 			_people_panic_mm.set_instance_transform(i, hide_xf)
 
+	var lm_destroyed := 0
+	for lm in _landmarks:
+		if lm["is_destroyed"]:
+			lm_destroyed += 1
 	return {
 		"burning": burning_count,
 		"destroyed": destroyed_count,
 		"total": total_count,
+		"remaining": maxi(0, total_count - destroyed_count),
+		"landmarks_destroyed": lm_destroyed,
+		"landmarks_total": _landmarks.size(),
 		"destroyed_pct": int(round(pct * 100.0)),
 		"newly_destroyed": newly_destroyed,
 		"collapse_positions": collapse_positions,
@@ -637,3 +644,23 @@ func step(dt: float, dragon_pos: Vector3, dragon_alt: float, _is_firing: bool, _
 static func smoothstep_f(e0: float, e1: float, x: float) -> float:
 	var t := clampf((x - e0) / maxf(e1 - e0, 0.0001), 0.0, 1.0)
 	return t * t * (3.0 - 2.0 * t)
+
+func get_nearest_intact_info(from_pos: Vector3) -> Dictionary:
+	var best_d2 := 1e18
+	var best_pos := Vector3.ZERO
+	var rem := 0
+	for lm in _landmarks:
+		if not lm["is_destroyed"]:
+			rem += 1
+			var d2 := from_pos.distance_squared_to(lm["pos"])
+			if d2 < best_d2:
+				best_d2 = d2
+				best_pos = lm["pos"]
+	for b in _buildings:
+		if not b["is_destroyed"]:
+			rem += 1
+			var d2 := from_pos.distance_squared_to(b["pos"])
+			if d2 < best_d2:
+				best_d2 = d2
+				best_pos = b["pos"]
+	return { "remaining": rem, "pos": best_pos, "dist": sqrt(best_d2) if rem > 0 else 0.0 }

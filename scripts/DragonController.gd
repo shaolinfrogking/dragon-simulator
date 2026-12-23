@@ -572,3 +572,13 @@ func get_fire_origin() -> Vector3:
 
 func get_forward() -> Vector3:
 	return -camera.global_transform.basis.z
+
+func set_flame_skin(core: Color, mid: Color, tip: Color) -> void:
+	if _fire_mat:
+		_fire_mat.set_shader_parameter("flame_core_col", Vector3(core.r, core.g, core.b))
+		_fire_mat.set_shader_parameter("flame_mid_col", Vector3(mid.r, mid.g, mid.b))
+		_fire_mat.set_shader_parameter("flame_tip_col", Vector3(tip.r, tip.g, tip.b))
+	if _core_mat:
+		_core_mat.set_shader_parameter("flame_core_col", Vector3(core.r, core.g, core.b))
+		_core_mat.set_shader_parameter("flame_mid_col", Vector3(mid.r, mid.g, mid.b))
+		_core_mat.set_shader_parameter("flame_tip_col", Vector3(tip.r, tip.g, tip.b))
