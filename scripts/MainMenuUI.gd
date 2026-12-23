@@ -104,7 +104,7 @@ func _build_ui() -> void:
 	_subtitle.text = "CITY BURNER  •  FASTEST WIPEOUT CHALLENGE"
 
 	_conqueror_lbl = Label.new()
-	_conqueror_lbl.text = "★ GRAND CONQUEROR — ALL 3 CITIES BURNED ★"
+	_conqueror_lbl.text = "GRAND CONQUEROR — ALL 3 CITIES BURNED"
 	_conqueror_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_conqueror_lbl.add_theme_font_size_override("font_size", 16)
 	_conqueror_lbl.add_theme_color_override("font_color", Color(1.0, 0.86, 0.30))
@@ -195,7 +195,7 @@ func _build_city_card(z: Dictionary) -> PanelContainer:
 	_pb_labels[z["id"]] = pb_lbl
 
 	var star_lbl := Label.new()
-	star_lbl.text = "☆☆☆"
+	star_lbl.text = "UNCONQUERED"
 	star_lbl.add_theme_font_size_override("font_size", 16)
 	star_lbl.add_theme_color_override("font_color", Color(1.0, 0.84, 0.28))
 	cv.add_child(star_lbl)
@@ -239,10 +239,7 @@ func refresh_pbs(sb: ScoreboardManager) -> void:
 			lbl.text = "NO PB YET"
 		if _star_labels.has(zid):
 			var sl: Label = _star_labels[zid]
-			var s_str := ""
-			for i in 3:
-				s_str += "★" if i < stars else "☆"
-			sl.text = s_str
+			sl.text = ("%d / 3 STARS" % stars) if stars > 0 else "UNCONQUERED"
 			sl.add_theme_color_override("font_color", Color(1.0, 0.86, 0.28) if stars > 0 else Color(0.45, 0.48, 0.56))
 	if _conqueror_lbl:
 		_conqueror_lbl.visible = sb.get_conquered_count() >= 3
@@ -266,8 +263,11 @@ func _apply_responsive_layout() -> void:
 	_cards_container.vertical = portrait
 	_cards_container.add_theme_constant_override("separation", 12 if portrait else 18)
 
-	var card_w := clampf(vp.x - 40.0, 260.0, 420.0) if portrait else clampf((vp.x - 96.0) / 3.0, 230.0, 320.0)
-	var card_h := 162.0 if portrait else clampf(vp.y * 0.34, 185.0, 232.0)
+	var p_scale := clampf(vp.y / 1200.0, 1.35, 2.2) if (vp.y > vp.x) else 1.0
+	_title.add_theme_font_size_override("font_size", int(round(46.0 * p_scale)) if (vp.y > vp.x) else (42 if vp.x < 960.0 else 54))
+	_subtitle.add_theme_font_size_override("font_size", int(round(16.0 * p_scale)) if (vp.y > vp.x) else 17)
+	var card_w := clampf(vp.x - 64.0, 300.0, 960.0) if (vp.y > vp.x) else (clampf(vp.x - 40.0, 260.0, 420.0) if portrait else clampf((vp.x - 96.0) / 3.0, 230.0, 320.0))
+	var card_h := clampf(vp.y * 0.19, 175.0, 420.0) if (vp.y > vp.x) else (162.0 if portrait else clampf(vp.y * 0.34, 185.0, 232.0))
 	for c in _cards:
 		(c as PanelContainer).custom_minimum_size = Vector2(card_w, card_h)
 

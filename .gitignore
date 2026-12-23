@@ -3,3 +3,4 @@ exports/
 *.translation
 *.import
 .DS_Store
+promo_pack/

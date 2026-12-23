@@ -63,6 +63,9 @@ var _roar_btn: Control
 var _victory_overlay: Control
 var _victory_panel: PanelContainer
 var _victory_record_lbl: Label
+var _victory_next_btn: Button
+var _victory_again_btn: Button
+var _victory_menu_btn: Button
 var _victory_title: Label
 var _victory_time_lbl: Label
 var _victory_stats: Label
@@ -162,7 +165,7 @@ func _build_hud() -> void:
 	_top_right_grid.add_theme_constant_override("v_separation", 6)
 	_root.add_child(_top_right_grid)
 
-	_music_btn = _make_top_btn("♫", Color(0.28, 0.88, 0.56), Color(0.06, 0.14, 0.10, 0.86))
+	_music_btn = _make_top_btn("BGM", Color(0.28, 0.88, 0.56), Color(0.06, 0.14, 0.10, 0.86))
 	_music_btn.pressed.connect(func():
 		music_enabled = not music_enabled
 		_update_music_btn()
@@ -170,7 +173,7 @@ func _build_hud() -> void:
 	)
 	_top_right_grid.add_child(_music_btn)
 
-	_land_btn = _make_top_btn("↻", Color(0.54, 0.82, 1.0), Color(0.06, 0.11, 0.18, 0.86))
+	_land_btn = _make_top_btn("ROT", Color(0.54, 0.82, 1.0), Color(0.06, 0.11, 0.18, 0.86))
 	_land_btn.pressed.connect(func(): landscape_pressed.emit())
 	_top_right_grid.add_child(_land_btn)
 
@@ -278,7 +281,7 @@ func _build_hud() -> void:
 	_root.add_child(_compass_panel)
 
 	_compass_lbl = Label.new()
-	_compass_lbl.text = "▲ 4 LEFT  •  180 m"
+	_compass_lbl.text = "AHEAD  4 LEFT  •  180 m"
 	_compass_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_compass_lbl.add_theme_font_size_override("font_size", 15)
 	_compass_lbl.add_theme_color_override("font_color", Color(1.0, 0.84, 0.50))
@@ -295,7 +298,7 @@ func _make_top_btn(txt: String, border_col: Color, bg_col: Color) -> Button:
 	return b
 
 func _update_music_btn() -> void:
-	_music_btn.text = "♫" if music_enabled else "✕"
+	_music_btn.text = "BGM" if music_enabled else "OFF"
 	var col := Color(0.28, 0.88, 0.56) if music_enabled else Color(0.55, 0.55, 0.60)
 	_music_btn.add_theme_stylebox_override("normal", _style_box(Color(0.06, 0.12, 0.09, 0.86), col, 9, 10, 6))
 
@@ -409,7 +412,7 @@ func _build_victory_overlay() -> void:
 	_victory_panel.add_child(outer_v)
 
 	_victory_record_lbl = Label.new()
-	_victory_record_lbl.text = "★ NEW PERSONAL BEST ★"
+	_victory_record_lbl.text = "NEW PERSONAL BEST"
 	_victory_record_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_victory_record_lbl.add_theme_font_size_override("font_size", 18)
 	_victory_record_lbl.add_theme_color_override("font_color", Color(1.0, 0.88, 0.28))
@@ -448,7 +451,7 @@ func _build_victory_overlay() -> void:
 	_victory_body_box.add_child(stats_v)
 
 	_victory_stars_lbl = Label.new()
-	_victory_stars_lbl.text = "★ ★ ★"
+	_victory_stars_lbl.text = "3 / 3 STARS"
 	_victory_stars_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_victory_stars_lbl.add_theme_font_size_override("font_size", 36)
 	_victory_stars_lbl.add_theme_color_override("font_color", Color(1.0, 0.84, 0.22))
@@ -485,41 +488,41 @@ Personal Best 01:24.6"
 	_victory_btn_row.add_theme_constant_override("separation", 12)
 	outer_v.add_child(_victory_btn_row)
 
-	var next_btn := Button.new()
-	next_btn.text = "NEXT CITY"
-	next_btn.custom_minimum_size = Vector2(154, 48)
-	next_btn.add_theme_font_size_override("font_size", 16)
-	next_btn.add_theme_color_override("font_color", Color(1, 1, 1))
-	next_btn.add_theme_stylebox_override("normal", _style_box(Color(0.84, 0.34, 0.08, 0.96), Color(1.0, 0.78, 0.38), 12, 14, 8))
-	next_btn.pressed.connect(func():
+	_victory_next_btn = Button.new()
+	_victory_next_btn.text = "NEXT  NEW YORK"
+	_victory_next_btn.custom_minimum_size = Vector2(174, 48)
+	_victory_next_btn.add_theme_font_size_override("font_size", 16)
+	_victory_next_btn.add_theme_color_override("font_color", Color(1, 1, 1))
+	_victory_next_btn.add_theme_stylebox_override("normal", _style_box(Color(0.84, 0.34, 0.08, 0.96), Color(1.0, 0.78, 0.38), 12, 14, 8))
+	_victory_next_btn.pressed.connect(func():
 		hide_victory()
 		next_city_pressed.emit()
 	)
-	_victory_btn_row.add_child(next_btn)
+	_victory_btn_row.add_child(_victory_next_btn)
 
-	var again_btn := Button.new()
-	again_btn.text = "REPLAY"
-	again_btn.custom_minimum_size = Vector2(138, 48)
-	again_btn.add_theme_font_size_override("font_size", 16)
-	again_btn.add_theme_color_override("font_color", Color(1, 1, 1))
-	again_btn.add_theme_stylebox_override("normal", _style_box(Color(0.16, 0.24, 0.34, 0.95), Color(0.55, 0.82, 1.0), 12, 14, 8))
-	again_btn.pressed.connect(func():
+	_victory_again_btn = Button.new()
+	_victory_again_btn.text = "REPLAY"
+	_victory_again_btn.custom_minimum_size = Vector2(138, 48)
+	_victory_again_btn.add_theme_font_size_override("font_size", 16)
+	_victory_again_btn.add_theme_color_override("font_color", Color(1, 1, 1))
+	_victory_again_btn.add_theme_stylebox_override("normal", _style_box(Color(0.16, 0.24, 0.34, 0.95), Color(0.55, 0.82, 1.0), 12, 14, 8))
+	_victory_again_btn.pressed.connect(func():
 		hide_victory()
 		reset_pressed.emit()
 	)
-	_victory_btn_row.add_child(again_btn)
+	_victory_btn_row.add_child(_victory_again_btn)
 
-	var menu_btn := Button.new()
-	menu_btn.text = "CITY SELECT"
-	menu_btn.custom_minimum_size = Vector2(146, 48)
-	menu_btn.add_theme_font_size_override("font_size", 16)
-	menu_btn.add_theme_color_override("font_color", Color(1.0, 0.90, 0.54))
-	menu_btn.add_theme_stylebox_override("normal", _style_box(Color(0.18, 0.14, 0.06, 0.95), Color(0.98, 0.78, 0.28), 12, 12, 8))
-	menu_btn.pressed.connect(func():
+	_victory_menu_btn = Button.new()
+	_victory_menu_btn.text = "CITY SELECT"
+	_victory_menu_btn.custom_minimum_size = Vector2(146, 48)
+	_victory_menu_btn.add_theme_font_size_override("font_size", 16)
+	_victory_menu_btn.add_theme_color_override("font_color", Color(1.0, 0.90, 0.54))
+	_victory_menu_btn.add_theme_stylebox_override("normal", _style_box(Color(0.18, 0.14, 0.06, 0.95), Color(0.98, 0.78, 0.28), 12, 12, 8))
+	_victory_menu_btn.pressed.connect(func():
 		hide_victory()
 		menu_pressed.emit()
 	)
-	_victory_btn_row.add_child(menu_btn)
+	_victory_btn_row.add_child(_victory_menu_btn)
 
 func _build_scoreboard_overlay() -> void:
 	_score_overlay = Control.new()
@@ -635,14 +638,18 @@ func show_victory(zone_id: String, title_text: String, time_text: String, stats_
 	_victory_title.text = title_text
 	_victory_time_lbl.text = time_text
 	_victory_stats.text = stats_text
-	var s_str := ""
-	for i in 3:
-		s_str += ("★ " if i < stars else "☆ ")
-	_victory_stars_lbl.text = s_str.strip_edges()
+	_victory_stars_lbl.text = "%d / 3 STARS" % clampi(stars, 1, 3)
 	_victory_record_lbl.text = record_banner
 	_victory_record_lbl.visible = record_banner != ""
 	_victory_unlock_lbl.text = unlock_text
 	_victory_unlock_lbl.visible = unlock_text != ""
+	if _victory_next_btn:
+		if zone_id == "london":
+			_victory_next_btn.text = "NEXT  NEW YORK"
+		elif zone_id == "newyork":
+			_victory_next_btn.text = "NEXT  TOKYO"
+		else:
+			_victory_next_btn.text = "FLY TO LONDON"
 	_victory_overlay.visible = true
 	_apply_responsive_layout()
 
@@ -695,9 +702,9 @@ func _apply_responsive_layout() -> void:
 	var btn_h := (42.0 * p_scale) if is_portrait else 40.0
 	for b in _top_btns:
 		var bt := b as Button
-		bt.custom_minimum_size = Vector2(btn_w if (is_portrait or bt.text.length() > 2) else 42.0, btn_h)
+		bt.custom_minimum_size = Vector2(btn_w if (is_portrait or bt.text.length() > 3) else 50.0, btn_h)
 		bt.add_theme_font_size_override("font_size", int(round(13.5 * p_scale)))
-	var grid_w := (btn_w * 3.0 + 18.0) if is_narrow else (btn_w * 4.0 + 92.0 + 36.0)
+	var grid_w := (btn_w * 3.0 + 18.0) if is_narrow else (btn_w * 4.0 + 108.0 + 36.0)
 	_top_right_grid.position = Vector2(vp.x - grid_w - pad, top_safe)
 
 	# 3. Top-Center Banner (well below top cards so zero overlap!)
@@ -788,6 +795,20 @@ func _apply_responsive_layout() -> void:
 	_victory_title.add_theme_font_size_override("font_size", int(round((24.0 if is_short_land else 34.0) * p_scale)))
 	_victory_time_lbl.add_theme_font_size_override("font_size", int(round((24.0 if is_short_land else 32.0) * p_scale)))
 	_victory_stars_lbl.add_theme_font_size_override("font_size", int(round((26.0 if is_short_land else 34.0) * p_scale)))
+	_victory_stats.add_theme_font_size_override("font_size", int(round((13.0 if is_short_land else 15.0) * p_scale)))
+	_victory_record_lbl.add_theme_font_size_override("font_size", int(round((13.0 if is_short_land else 15.0) * p_scale)))
+	_victory_unlock_lbl.add_theme_font_size_override("font_size", int(round((13.0 if is_short_land else 15.0) * p_scale)))
+	var vb_h := int(round((40.0 if is_short_land else 48.0) * p_scale))
+	var vb_fs := int(round((14.0 if is_short_land else 16.0) * p_scale))
+	if _victory_next_btn:
+		_victory_next_btn.custom_minimum_size = Vector2(int(round(176.0 * p_scale)), vb_h)
+		_victory_next_btn.add_theme_font_size_override("font_size", vb_fs)
+	if _victory_again_btn:
+		_victory_again_btn.custom_minimum_size = Vector2(int(round(134.0 * p_scale)), vb_h)
+		_victory_again_btn.add_theme_font_size_override("font_size", vb_fs)
+	if _victory_menu_btn:
+		_victory_menu_btn.custom_minimum_size = Vector2(int(round(148.0 * p_scale)), vb_h)
+		_victory_menu_btn.add_theme_font_size_override("font_size", vb_fs)
 
 	_score_panel.custom_minimum_size = Vector2(clampf(vp.x - pad * 2.0, 320.0, 1200.0 if is_portrait else 820.0), 0.0)
 	_score_cols.vertical = is_portrait or vp.x < 720.0

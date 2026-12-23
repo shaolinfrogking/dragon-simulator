@@ -325,7 +325,7 @@ func _process(delta: float) -> void:
 		_audio.update_inferno(inf, delta)
 		var panic_lvl := clampf(inf * 1.15 + (0.45 if _dragon.position.y < 95.0 else 0.0), 0.0, 1.0)
 		_audio.update_crowd_panic(panic_lvl, delta)
-		if _dragon.active and not _victory_shown:
+		if _dragon.active and not _victory_shown and _victory_delay <= 0.0:
 			_zone_elapsed += delta
 
 		# Feed dynamic fiery inferno glow into sky dome, water & wet asphalt!
@@ -368,13 +368,13 @@ func _process(delta: float) -> void:
 			to_t.y = 0.0
 			var fwd := _dragon.get_forward()
 			fwd.y = 0.0
-			var arrow := "▲"
+			var arrow := "AHEAD"
 			if to_t.length_squared() > 1.0 and fwd.length_squared() > 0.01:
 				var ang := fwd.normalized().signed_angle_to(to_t.normalized(), Vector3.UP)
 				if ang > 0.35:
-					arrow = "◀"
+					arrow = "<< LEFT"
 				elif ang < -0.35:
-					arrow = "▶"
+					arrow = "RIGHT >>"
 			_hud.set_target_compass(true, "%s %d LEFT  •  %d m" % [arrow, rem, int(round(near["dist"]))])
 		else:
 			_hud.set_target_compass(false, "")
@@ -423,6 +423,7 @@ func _save_screenshot(mode: String) -> void:
 func _open_menu() -> void:
 	_audio.stop_victory_fanfare()
 	_dragon.active = false
+	_dragon.stop_actions()
 	_hud.visible = false
 	_hud.hide_victory()
 	_hud.hide_scoreboard()
@@ -443,6 +444,7 @@ func _on_next_city() -> void:
 	_load_zone(nxt, true)
 
 func _on_scoreboard_requested() -> void:
+	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
 	_hud.show_scoreboard(_scoreboard)
 
 func _on_landscape_requested() -> void:
@@ -460,6 +462,8 @@ func _on_landscape_requested() -> void:
 func _show_victory_now(st: Dictionary, is_demo: bool = false) -> void:
 	_victory_shown = true
 	_dragon.active = false
+	_dragon.stop_actions()
+	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
 	_hud.set_target_compass(false, "")
 	var speed_bonus := int(maxf(0.0, 240.0 - _zone_elapsed) * 65.0)
 	var final_score := _score + speed_bonus
@@ -478,7 +482,7 @@ func _show_victory_now(st: Dictionary, is_demo: bool = false) -> void:
 	var time_str := ScoreboardManager.format_time(_zone_elapsed)
 	var pb_str := ScoreboardManager.format_time(rec["pb"])
 	var vtitle := "LONDON WIPED OUT" if _current_zone_id == "london" else ("NEW YORK IN ASHES" if _current_zone_id == "newyork" else "TOKYO DESTROYED")
-	var banner := "★ GRAND CONQUEROR — ALL 3 CITIES BURNED ★" if rec["all_conquered"] else ("★ NEW PERSONAL BEST ★" if rec["is_new_pb"] else "")
+	var banner := "GRAND CONQUEROR — ALL 3 CITIES BURNED" if rec["all_conquered"] else ("NEW PERSONAL BEST" if rec["is_new_pb"] else "")
 	var unlock_txt := ("UNLOCKED FLAME  " + String(rec["unlocked_flame"]) + "!") if String(rec["unlocked_flame"]) != "" else ""
 	var lm_d := int(st.get("landmarks_destroyed", 5))
 	var lm_t := int(st.get("landmarks_total", 5))

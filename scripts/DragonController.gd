@@ -182,7 +182,8 @@ func _build_sculpted_dragon() -> void:
 		{ "pos": Vector3(0.0, 0.16, -0.88), "rx": 0.45, "ry": 0.30, "v": 0.66 }, # Skull / brow ridge
 		{ "pos": Vector3(0.0, 0.12, -1.42), "rx": 0.32, "ry": 0.23, "v": 0.80 }, # Mid snout
 		{ "pos": Vector3(0.0, 0.06, -1.96), "rx": 0.21, "ry": 0.16, "v": 0.93 }, # Nose bridge
-		{ "pos": Vector3(0.0, 0.02, -2.22), "rx": 0.09, "ry": 0.07, "v": 1.00 }, # Snout tip
+		{ "pos": Vector3(0.0, 0.02, -2.22), "rx": 0.09, "ry": 0.07, "v": 0.99 }, # Snout tip
+		{ "pos": Vector3(0.0, 0.01, -2.27), "rx": 0.003, "ry": 0.003, "v": 1.00 }, # Sealed tip
 	]
 	_add_lofted_tube(st, neck_rings, func(v: float) -> Color:
 		return Color(0.14, 0.42, 0.22, 1.0).lerp(Color(0.22, 0.54, 0.28, 1.0), v * 0.6)
@@ -330,7 +331,7 @@ func _build_fire_breath() -> void:
 	_fire_cone = MeshInstance3D.new()
 	_fire_cone.mesh = cyl
 	_fire_cone.material_override = _fire_mat
-	_fire_cone.position = Vector3(0.0, -1.24, -38.5)
+	_fire_cone.position = Vector3(0.0, -1.42, -39.8)
 	_fire_cone.rotation = Vector3(-PI * 0.5, 0.0, 0.0)
 	_fire_cone.visible = false
 	camera.add_child(_fire_cone)
@@ -355,7 +356,7 @@ func _build_fire_breath() -> void:
 	_fire_core = MeshInstance3D.new()
 	_fire_core.mesh = core_cyl
 	_fire_core.material_override = _core_mat
-	_fire_core.position = Vector3(0.0, -1.22, -27.5)
+	_fire_core.position = Vector3(0.0, -1.40, -28.8)
 	_fire_core.rotation = Vector3(-PI * 0.5, 0.0, 0.0)
 	_fire_core.visible = false
 	camera.add_child(_fire_core)
@@ -406,6 +407,26 @@ func set_demo_fire(on: bool) -> void:
 		fire_energy = 1.0
 		_fire_glow = 1.0
 
+func stop_actions() -> void:
+	is_firing = false
+	is_boosting = false
+	touch_fire = false
+	touch_boost = false
+	touch_steer = Vector2.ZERO
+	_fire_glow = 0.0
+	if _fire_cone:
+		_fire_cone.visible = false
+	if _fire_core:
+		_fire_core.visible = false
+	if _fire_sparks:
+		_fire_sparks.visible = false
+	if _scale_mat:
+		_scale_mat.set_shader_parameter("fire_glow", 0.0)
+	if _wing_mat:
+		_wing_mat.set_shader_parameter("fire_glow", 0.0)
+	if audio:
+		audio.update_fire(false, 1.0)
+
 func reset_pose(pos: Vector3, new_yaw: float, new_pitch: float = -0.05) -> void:
 	position = pos
 	yaw = new_yaw
@@ -413,6 +434,11 @@ func reset_pose(pos: Vector3, new_yaw: float, new_pitch: float = -0.05) -> void:
 	bank = 0.0
 	speed = 52.0
 	fire_energy = 1.0
+	_roar_shake = 0.0
+	_roar_wave_t = 99.0
+	if _roar_wave:
+		_roar_wave.visible = false
+	stop_actions()
 	rotation = Vector3(pitch, yaw, 0.0)
 
 func trigger_flap() -> void:
@@ -478,6 +504,10 @@ func _process(delta: float) -> void:
 			_roar_wave.visible = false
 
 	if not active:
+		if is_firing:
+			stop_actions()
+		elif audio:
+			audio.update_fire(false, delta)
 		_animate_dragon(delta, 0.0)
 		return
 

@@ -41,7 +41,7 @@ void fragment() {
 	col *= (0.62 + 0.52 * lum);
 
 	// Early smooth tip taper so the far end dissolves organically into roaring embers/smoke
-	float tip_fade = smoothstep(0.0, 0.12, along) * (1.0 - smoothstep(0.30, 0.84, along));
+	float tip_fade = smoothstep(0.06, 0.24, along) * (1.0 - smoothstep(0.32, 0.84, along));
 	float alpha = tip_fade * edge_soft * (0.20 + 0.68 * flame_a) * intensity;
 
 	ALBEDO = col * 0.72;
